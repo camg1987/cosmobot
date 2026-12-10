@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <!-- PWA / Android WebView / TWA: pantalla completa y sin barra de navegación -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+  <title>CosmoBot // Hyper Circuit — コスモボット</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="title-bar" id="titleBar">
+      <div class="brand">
+        <div class="brand-dot"></div>
+        <h1>CosmoBot <span>// Hyper Circuit</span> <em class="brand-kana">コスモボット</em></h1>
+      </div>
+
+      <div class="toolbar-right">
+        <button class="pill-btn" id="pauseBtn" type="button">⏸ Pausa</button>
+        <button class="pill-btn" id="settingsBtn" type="button">⚙ Ajustes</button>
+        <button class="pill-btn" id="helpBtn" type="button">❓ Controles</button>
+        <button class="pill-btn active" id="sfxBtn" type="button">🔊 SFX: ON</button>
+        <button class="pill-btn active" id="musicBtn" type="button">🎵 Música: ON</button>
+        <button class="pill-btn" id="touchToggleBtn" type="button">🎮 Táctil: OFF</button>
+        <button class="pill-btn" id="fullscreenBtn" type="button">⛶ Pantalla</button>
+        <button class="pill-btn" id="menuNavBtn" type="button">🏠 Menú</button>
+        <button class="pill-btn" id="mobileRestartBtn" type="button">↻ Reiniciar</button>
+        <div class="level-badge" id="levelBadge">Nivel 1 · Bahía de Calibración</div>
+      </div>
+    </header>
+
+    <div class="canvas-frame">
+      <!-- canvas-wrapper envuelve el canvas y el overlay táctil -->
+      <div class="canvas-wrapper" id="canvasWrapper">
+        <canvas id="gameCanvas" width="1120" height="630" tabindex="0"></canvas>
+
+        <!-- Botón compacto de menú para pantallas móviles / landscape -->
+        <button class="mobile-menu-btn" id="mobileMenuBtn" type="button" aria-label="Menú y niveles">⚙ Menú</button>
+
+        <!-- BARRA DE ZOOM — plegable, táctil y con ratón (lógica en js/ui/zoom-control.js) -->
+        <div class="zoom-widget" id="zoomWidget">
+          <button class="zoom-toggle" id="zoomToggle" type="button" aria-label="Zoom sobre CosmoBot" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><line x1="15.5" y1="15.5" x2="21" y2="21" /></svg>
+            <span class="zoom-value" id="zoomValue">1.0×</span>
+          </button>
+          <div class="zoom-panel" id="zoomPanel">
+            <button class="zoom-step" id="zoomInBtn" type="button" aria-label="Acercar">+</button>
+            <div class="zoom-track" id="zoomTrack" role="slider" aria-label="Nivel de zoom" aria-orientation="vertical">
+              <div class="zoom-fill" id="zoomFill"></div>
+              <div class="zoom-thumb" id="zoomThumb"><span class="zoom-bubble" id="zoomBubble">1.0×</span></div>
+            </div>
+            <button class="zoom-step" id="zoomOutBtn" type="button" aria-label="Alejar">−</button>
+            <button class="zoom-reset" id="zoomResetBtn" type="button">1×</button>
+          </div>
+        </div>
+
+        <!-- OVERLAY: PANTALLA DE TÍTULO (Main Menu): logo, DATA-BITS y 3 botones -->
+        <div class="game-ui-overlay visible" id="mainMenuOverlay">
+          <div class="ui-top-bits">
+            <span class="bits-label">DATA-BITS</span>
+            <span id="menuBitsCount">◈ 0</span>
+          </div>
+          <div class="menu-card">
+            <div class="menu-kicker">Arcade Neo-Tokio · Edición Móvil</div>
+            <canvas class="menu-logo" id="logoCanvas" width="760" height="196" role="img" aria-label="CosmoBot // Hyper Circuit — コスモボット"></canvas>
+            <div class="menu-btn-stack">
+              <button class="ui-big-btn primary hub-main" id="btnEnterHub" type="button">🌐 ENTRAR AL HUB</button>
+              <button class="ui-big-btn armory" id="btnOpenShop" type="button">🛒 ARMERÍA / MEJORAS</button>
+              <button class="ui-big-btn crit" id="btnToggleCritical" type="button">💀 MODO 1 VIDA (NÚCLEO CRÍTICO): OFF</button>
+              <div class="menu-btn-row">
+                <button class="ui-big-btn extras" id="btnOpenExtras" type="button">⏱ MODOS EXTRA</button>
+                <button class="ui-big-btn extras" id="btnOpenAchievements" type="button">🏆 LOGROS</button>
+                <button class="ui-big-btn" id="btnOpenSettings" type="button">⚙ AJUSTES</button>
+              </div>
+            </div>
+            <div class="menu-credits" id="menuCredits">CRÉDITOS · <b>CosmoBot</b> y la <b>CosmoPad</b>: personajes, niveles y música originales · <span>コスモボット © 2026</span></div>
+          </div>
+        </div>
+
+
+        <!-- OVERLAY: TIENDA DE MEJORAS Y ARMERÍA -->
+        <div class="game-ui-overlay" id="shopOverlay">
+          <div class="panel-box">
+            <div class="panel-header">
+              <h2>⚙ Armería &amp; Mejoras</h2>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="color:#FACC15;font-weight:800;font-size:0.95rem;" id="shopBitsCount">◈ 0</span>
+                <button class="pill-btn active" id="btnCloseShop" type="button">✕ Volver</button>
+              </div>
+            </div>
+            <div class="shop-tabs">
+              <button class="shop-tab-btn active" id="tabChassisBtn" type="button">Chasis &amp; Skins</button>
+              <button class="shop-tab-btn" id="tabWeaponsBtn" type="button">Armería (Armas)</button>
+              <button class="shop-tab-btn" id="tabItemsBtn" type="button">Consumibles</button>
+            </div>
+            <div class="shop-body" id="shopBody"></div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: NIVEL COMPLETADO (Stage Clear) -->
+        <div class="game-ui-overlay" id="stageClearOverlay">
+          <div class="summary-card">
+            <div class="menu-kicker" id="clearKicker">SECTOR COMPLETADO</div>
+            <div class="clear-head">
+              <div class="rank-badge" id="clearRank" aria-label="Rango del sector">S</div>
+              <h2 id="clearTitle" style="font-size:clamp(1.3rem,3vw,2rem);font-weight:900;color:#00F0FF;">Nivel 1 Completado</h2>
+            </div>
+            <div class="summary-banner" id="clearUnlockBanner" style="display:none;"></div>
+            <div class="summary-grid" id="clearStatsGrid"></div>
+            <div class="summary-actions">
+              <button class="ui-big-btn primary" id="btnNextLevel" type="button">SIGUIENTE NIVEL ▶</button>
+              <button class="ui-big-btn armory" id="btnClearShop" type="button">🛒 IR A LA TIENDA</button>
+              <button class="ui-big-btn hub" id="btnClearHub" type="button">🌐 VOLVER AL HUB</button>
+              <button class="ui-big-btn" id="btnClearMenu" type="button">🏠 MENÚ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: GAME OVER -->
+        <div class="game-ui-overlay" id="gameOverOverlay">
+          <div class="summary-card gameover">
+            <div class="menu-kicker" style="color:#FF6B00;">FALLO DE SISTEMA</div>
+            <h2 style="font-size:clamp(1.3rem,3vw,2rem);font-weight:900;color:#FF6B00;">Núcleos Agotados</h2>
+            <p id="gameOverDesc" style="font-size:0.88rem;color:#E2E8F0;"></p>
+            <div class="summary-actions">
+              <button class="ui-big-btn primary" id="btnRetryLevel" type="button" style="background:linear-gradient(135deg,#FF6B00,#F97316);color:#FFF;">↻ REINTENTAR</button>
+              <button class="ui-big-btn armory" id="btnGameOverShop" type="button">🛒 TIENDA</button>
+              <button class="ui-big-btn hub" id="btnGameOverHub" type="button">🌐 VOLVER AL HUB</button>
+              <button class="ui-big-btn" id="btnGameOverMenu" type="button">🏠 MENÚ</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: PAUSA — js/ui/pause-menu.js -->
+        <div class="game-ui-overlay" id="pauseOverlay">
+          <div class="summary-card pause-card">
+            <div class="menu-kicker">PAUSA · 一時停止</div>
+            <h2 class="pause-title" id="pauseTitle">Sector en pausa</h2>
+            <p class="pause-sub" id="pauseSub"></p>
+            <div class="pause-actions">
+              <button class="ui-big-btn primary" id="btnPauseResume" type="button">▶ CONTINUAR</button>
+              <button class="ui-big-btn" id="btnPauseRestart" type="button">↻ REINICIAR SECTOR</button>
+              <button class="ui-big-btn" id="btnPauseSettings" type="button">⚙ AJUSTES</button>
+              <button class="ui-big-btn" id="btnPauseHelp" type="button">❓ CONTROLES</button>
+              <button class="ui-big-btn hub" id="btnPauseHub" type="button">🌐 VOLVER AL HUB</button>
+              <button class="ui-big-btn" id="btnPauseMenu" type="button">🏠 MENÚ PRINCIPAL</button>
+            </div>
+            <div class="pause-hint">Esc / P · botón Start · botón atrás de Android</div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: AJUSTES — js/ui/settings-overlay.js -->
+        <div class="game-ui-overlay" id="settingsOverlay">
+          <div class="panel-box settings-box">
+            <div class="panel-header">
+              <h2>⚙ Ajustes</h2>
+              <button class="pill-btn active" id="btnCloseSettings" type="button">✕ Volver</button>
+            </div>
+            <div class="shop-tabs" id="settingsTabs">
+              <button class="shop-tab-btn active" data-tab="audio" type="button">Audio</button>
+              <button class="shop-tab-btn" data-tab="video" type="button">Gráficos</button>
+              <button class="shop-tab-btn" data-tab="access" type="button">Accesibilidad</button>
+              <button class="shop-tab-btn" data-tab="touch" type="button">Táctil</button>
+              <button class="shop-tab-btn" data-tab="save" type="button">Partida</button>
+            </div>
+            <div class="settings-body" id="settingsBody"></div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: MODOS EXTRA, LOGROS Y RÉCORDS — js/ui/extras-overlay.js -->
+        <div class="game-ui-overlay" id="extrasOverlay">
+          <div class="panel-box extras-box">
+            <div class="panel-header">
+              <h2 id="extrasTitle">⏱ Modos Extra</h2>
+              <button class="pill-btn active" id="btnCloseExtras" type="button">✕ Volver</button>
+            </div>
+            <div class="shop-tabs" id="extrasTabs">
+              <button class="shop-tab-btn active" data-tab="modes" type="button">Modos</button>
+              <button class="shop-tab-btn" data-tab="records" type="button">Récords</button>
+              <button class="shop-tab-btn" data-tab="achievements" type="button">Logros</button>
+            </div>
+            <div class="shop-body extras-body" id="extrasBody"></div>
+          </div>
+        </div>
+
+        <!-- OVERLAY: GUÍA DE CONTROLES (teclado / mando / táctil) — js/ui/help-overlay.js -->
+        <div class="game-ui-overlay" id="helpOverlay">
+          <div class="panel-box help-box">
+            <div class="panel-header">
+              <h2>❓ Guía de Controles</h2>
+              <button class="pill-btn active" id="btnCloseHelp" type="button">✕ Volver</button>
+            </div>
+            <div class="help-body">
+              <section class="help-col">
+                <h3>📱 Táctil (Android)</h3>
+                <ul>
+                  <li><b>Mitad izquierda</b> · joystick flotante: toca donde quieras y desliza ◀ ▶</li>
+                  <li><b>Mitad derecha · tocar y mantener</b> · salta al instante y mantiene el propulsor en el aire</li>
+                  <li><b>Deslizar ◀ / ▶</b> · Dash / esquiva</li>
+                  <li><b>SUPER ★</b> · aparece cuando la barra del Mega Ataque Especial está llena (también: deslizar ▲)</li>
+                  <li><b>Toque con dos dedos</b> · Giga-Transformación x5 (si la compraste)</li>
+                  <li><b>FIRE</b> · disparo continuo · <b>AUTO-FIRE</b> dispara solo al ver enemigos</li>
+                  <li><b>⏸</b> (arriba a la derecha) o botón <b>atrás</b> de Android · Pausa</li>
+                  <li><b>Botón contextual</b> · aparece frente a un portal abierto del Hub o con gravedad / 8-BITS / deslizamiento</li>
+                  <li><b>🧲 Rayo Magnético</b> · toca un bloque para engancharlo; toca el blanco (o desliza desde el bloque hacia él) para lanzarlo</li>
+                </ul>
+              </section>
+              <section class="help-col">
+                <h3>⌨ Teclado · 🎮 Mando</h3>
+                <ul>
+                  <li><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> · stick izq. — Mover</li>
+                  <li><kbd>Espacio</kbd> / <kbd>W</kbd> · <b>A</b> — Saltar (mantener: láser plantar)</li>
+                  <li><kbd>J</kbd> / <kbd>Z</kbd> / clic · <b>X</b> — Disparar</li>
+                  <li><kbd>K</kbd> / <kbd>X</kbd> / clic der. · <b>Y</b> — Mega Ataque Especial</li>
+                  <li><kbd>Q</kbd> / <kbd>L</kbd> · <b>RB</b> — Dash / esquiva</li>
+                  <li><kbd>F</kbd> · <b>gatillos LT / RT</b> — Fijación Magnética: engancha y dispara al blanco con retícula</li>
+                  <li><kbd>E</kbd> / <kbd>C</kbd> / <kbd>Shift</kbd> · <b>B</b> — Entrar a portal / habilidad del sector</li>
+                  <li><kbd>G</kbd> · <b>LB</b> — Giga-Transformación x5</li>
+                  <li><kbd>Esc</kbd> / <kbd>P</kbd> · <b>Start</b> — Pausa · <kbd>R</kbd> reiniciar · <kbd>M</kbd> música · <kbd>+</kbd><kbd>−</kbd> zoom · <kbd>T</kbd> saltar tutorial</li>
+                </ul>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- =====================================================================
+             CONTROLES TÁCTILES HÍBRIDOS — js/input/touch-controls.js
+             · Mitad izquierda: joystick flotante (aparece donde tocas)
+             · Mitad derecha: gestos (mantener = salto + propulsor · swipes = dash / súper ·
+               dos dedos = Giga) + botones FIRE, contextual y GIGA x5
+             ===================================================================== -->
+        <div id="touchPad" aria-hidden="true">
+          <div class="joy-ring" id="joyRing"><div class="joy-knob" id="joyKnob"></div></div>
+          <div class="touch-zone-label touch-zone-left">MOVER</div>
+          <div class="touch-zone-label touch-zone-right">SALTAR · DESLIZAR</div>
+
+          <button class="touch-help-btn" id="touchHelpBtn" data-touch="help" type="button" aria-label="Guía de controles">?</button>
+          <button class="touch-pause-btn" id="touchPauseBtn" data-touch="pause" type="button" aria-label="Pausa">⏸</button>
+          <button class="autofire-toggle" id="autoFireBtn" data-touch="autofire" type="button">AUTO-FIRE: OFF</button>
+
+          <div class="touch-actions">
+            <button class="tbtn tbtn-context" id="tbtnContext" data-touch="context" type="button" aria-label="Acción contextual">
+              <span class="tbtn-icon" id="tbtnContextIcon">⏎</span>
+              <span class="tbtn-sub" id="tbtnContextLabel">ENTRAR</span>
+            </button>
+            <button class="tbtn tbtn-giga" id="tbtnGiga" data-touch="giga" type="button" aria-label="Giga-Transformación">
+              <span class="tbtn-icon">巨</span>
+              <span class="tbtn-sub">GIGA x5</span>
+            </button>
+            <button class="tbtn tbtn-super" id="tbtnSuper" data-touch="super" type="button" aria-label="Mega Ataque Especial">
+              <span class="tbtn-icon">★</span>
+              <span class="tbtn-sub">SUPER</span>
+            </button>
+            <button class="tbtn tbtn-shoot" id="tbtnShoot" data-touch="shoot" type="button" aria-label="Disparar">FIRE</button>
+          </div>
+        </div><!-- /touchPad -->
+      </div><!-- /canvas-wrapper -->
+    </div>
+
+    <footer class="controls-bar">
+      <div class="control-group">
+        <kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd> <span>Mover</span>
+      </div>
+      <div class="control-group">
+        <kbd>Espacio</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> <span>Saltar · Aire: Láser Plantar</span>
+      </div>
+      <div class="control-group">
+        <kbd>J</kbd> / <kbd>Z</kbd> / <kbd>Clic</kbd> <span>Disparar</span>
+      </div>
+      <div class="control-group">
+        <kbd>K</kbd> / <kbd>X</kbd> / <kbd>Clic Der.</kbd> <span>Súper Ataque</span>
+      </div>
+      <div class="control-group">
+        <kbd>Q</kbd> / <kbd>L</kbd> <span>Dash</span>
+      </div>
+      <div class="control-group">
+        <kbd>F</kbd> <span>Rayo Magnético: engancha · F otra vez: dispara al blanco</span>
+      </div>
+      <div class="control-group">
+        <kbd>E</kbd> / <kbd>C</kbd> / <kbd>Shift</kbd> <span>Entrar a portal · Habilidad del sector</span>
+      </div>
+      <div class="control-group">
+        <kbd>G</kbd> <span>Giga-CosmoBot x5 (Armería · 1 uso por nivel)</span>
+      </div>
+      <div class="control-group">
+        <kbd>M</kbd> <span>Música</span> · <kbd>Esc</kbd>/<kbd>P</kbd> <span>Pausa</span> · <span>🎮 Mando compatible</span>
+      </div>
+      <button class="btn-restart" id="restartBtn" type="button">Reiniciar (R)</button>
+    </footer>
+  </div>
+
+  <!--
+    Scripts clásicos (no módulos ES) cargados en orden: comparten el ámbito global y
+    funcionan igual abiertos desde file://, en un servidor o dentro de un WebView de
+    Android (Capacitor / Cordova / TWA). El ORDEN importa: cada fichero solo usa lo
+    definido en los anteriores al cargarse.
+  -->
+  <!-- Núcleo -->
+  <script src="js/core/config.js"></script>
+  <script src="js/core/save.js"></script>
+  <script src="js/core/settings.js"></script>
+  <script src="js/core/gfx.js"></script>
+  <script src="js/core/haptics.js"></script>
+  <script src="js/core/progression.js"></script>
+  <script src="js/core/achievements.js"></script>
+  <script src="js/core/audio.js"></script>
+  <!-- Datos de niveles -->
+  <script src="js/levels/levels.js"></script>
+  <script src="js/levels/levels-orbital.js"></script>
+  <script src="js/levels/levels-expansion.js"></script>
+  <script src="js/levels/levels-expansion2.js"></script>
+  <script src="js/levels/levels-expansion3.js"></script>
+  <script src="js/levels/level-secret.js"></script>
+  <script src="js/levels/hub.js"></script>
+  <!-- Utilidades y entidades -->
+  <script src="js/core/utils.js"></script>
+  <script src="js/entities/particles.js"></script>
+  <script src="js/entities/projectiles.js"></script>
+  <script src="js/entities/giga-core.js"></script>
+  <script src="js/entities/enemies.js"></script>
+  <script src="js/entities/player.js"></script>
+  <script src="js/core/render.js"></script>
+  <!-- Expansión sectores 6-20 -->
+  <script src="js/expansion/hardware.js"></script>
+  <script src="js/render/cosmo-brand.js"></script>
+  <script src="js/expansion/enemies-expansion.js"></script>
+  <script src="js/expansion/bosses-neo.js"></script>
+  <script src="js/expansion/archetypes.js"></script>
+  <script src="js/render/renderer25d.js"></script>
+  <script src="js/render/lighting.js"></script>
+  <script src="js/render/transitions.js"></script>
+  <script src="js/fx/arcade-fx.js"></script>
+  <script src="js/core/checkpoints.js"></script>
+  <!-- Mecánicas compartidas -->
+  <script src="js/mechanics/magnet-beam.js"></script>
+  <!-- Modos de nivel -->
+  <script src="js/modes/mode-base.js"></script>
+  <script src="js/modes/orbital-mode.js"></script>
+  <script src="js/modes/magnet-mode.js"></script>
+  <script src="js/modes/beat-mode.js"></script>
+  <script src="js/modes/train-mode.js"></script>
+  <script src="js/modes/mirror-mode.js"></script>
+  <script src="js/modes/hub-mode.js"></script>
+  <script src="js/modes/neo-modes.js"></script>
+  <script src="js/modes/mode-registry.js"></script>
+  <script src="js/modes/run-modes.js"></script>
+  <!-- Entradas (mando y táctil) -->
+  <script src="js/input/gamepad.js"></script>
+  <script src="js/input/touch-controls.js"></script>
+  <!-- Motor, interfaz y arranque (siempre los últimos) -->
+  <script src="js/core/engine.js"></script>
+  <script src="js/core/camera.js"></script>
+  <script src="js/core/level-results.js"></script>
+  <script src="js/input/keyboard.js"></script>
+  <script src="js/ui/engine-ui.js"></script>
+  <script src="js/ui/shop.js"></script>
+  <script src="js/ui/zoom-control.js"></script>
+  <script src="js/ui/toast.js"></script>
+  <script src="js/ui/tutorial.js"></script>
+  <script src="js/ui/pause-menu.js"></script>
+  <script src="js/ui/help-overlay.js"></script>
+  <script src="js/ui/settings-overlay.js"></script>
+  <script src="js/ui/extras-overlay.js"></script>
+  <script src="js/ui/debug.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

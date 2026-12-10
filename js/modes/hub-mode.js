@@ -1,0 +1,633 @@
+"use strict";
+/* Hub Orbital: CosmoBot camina entre los portales de los 20 sectores (único punto de entrada).
+   · Progresión lineal (js/core/progression.js): sólo S01 abierto al empezar; el Sector N se
+     abre al completar el N-1. Los portales bloqueados se ven apagados tras una barrera
+     holográfica roja/ámbar con candado (LOCKED // REQUIERE S0X); al intentar entrar suena un
+     error grave y aparece el aviso "COMPLETA EL SECTOR ANTERIOR".
+   · Los abiertos mantienen el vórtice neón; los completados muestran CLEARED y las piezas de
+     Hardware recogidas en ese sector.
+   · E / botón contextual cerca de un portal abierto: transición iris y carga del sector.
+   · E / botón contextual en la terminal: abre la Armería y vuelve al Hub al cerrarla. */
+
+class HubMode extends LevelModeBase {
+  constructor(engine, level) {
+    super(engine, level);
+    this.noIntroBeam = true;
+    this.noIntroSplash = true;
+    this.portals = level.portals.map((p) => ({ ...p, glow: 0 }));
+    this.terminal = level.terminal;
+    this.near = null;
+    this.nearTerminal = false;
+    this.entering = false;
+    this.t = 0;
+    this.lockMsg = null; // { text, sub, timer } aviso de portal bloqueado
+    this.lockCd = 0;
+    // CosmoPad aparcada en la plataforma de aterrizaje
+    this.pad = { cx: HUB_PAD.x + HUB_PAD.w / 2, cy: HUB_PAD.y - 44, scale: 1.55, rev: 0, near: false, onTop: false, humTimer: 0, cooldown: 0 };
+  }
+
+  /* CosmoPad aparcada: chispas y ronroneo del motor si CosmoBot pasa cerca; acelerón,
+     llamarada y "ブォン!" si salta encima (lomo de la nave o plataforma de aterrizaje). */
+  updatePad(dt) {
+    const e = this.engine;
+    const p = e.player;
+    const pad = this.pad;
+    const pcx = p.x + p.w / 2;
+    pad.near = Math.abs(pcx - pad.cx) < 190 && p.y > 360;
+    const sp = p.standingPlatform;
+    const onTop = p.grounded && !!sp && (sp.padTop || sp.landingPad);
+    if (pad.cooldown > 0) pad.cooldown -= dt;
+    if (onTop && !pad.onTop && pad.cooldown <= 0) {
+      pad.rev = 1;
+      pad.cooldown = 0.7;
+      e.sound.playPadEngine(true);
+      e.shakeImpulse(0, 1, 0.12);
+      e.addFloatText(pad.cx, pad.cy - 70, "ブォン! VROOM!", "#FF6B00");
+      const rearX = pad.cx - 38 * pad.scale;
+      e.particles.emitSparks(rearX, pad.cy, 16);
+      e.particles.emit(rearX, pad.cy, 14, {
+        color: "#FF6B00",
+        speedMin: 90,
+        speedMax: 260,
+        angleMin: Math.PI * 0.8,
+        angleMax: Math.PI * 1.2,
+        sizeMin: 2,
+        sizeMax: 4,
+        lifeMin: 0.3,
+        lifeMax: 0.7
+      });
+      e.particles.emitRing(pad.cx, pad.cy + 20, 70, "#00F0FF", 0.35);
+    }
+    pad.onTop = onTop;
+    if (pad.near) {
+      pad.humTimer -= dt;
+      if (pad.humTimer <= 0) {
+        pad.humTimer = 1.1;
+        if (!onTop) e.sound.playPadEngine(false);
+      }
+      pad.rev = Math.max(pad.rev, 0.18);
+      // Chispas sueltas de los propulsores en reposo
+      if (Math.random() < 0.18 + pad.rev * 0.5) {
+        e.particles.emit(pad.cx - 46 * pad.scale, pad.cy + (Math.random() < 0.5 ? -15 : 15) * pad.scale, 1, {
+          color: Math.random() < 0.7 ? "#FF6B00" : "#FDE68A",
+          speedMin: 40,
+          speedMax: 140,
+          angleMin: Math.PI * 0.85,
+          angleMax: Math.PI * 1.15,
+          gravity: 220,
+          lifeMin: 0.25,
+          lifeMax: 0.55
+        });
+      }
+    } else {
+      pad.humTimer = 0;
+    }
+    pad.rev = Math.max(0, pad.rev - dt * 0.7);
+  }
+
+  isGoalLocked() {
+    return true;
+  }
+
+  checkPit() {
+    return this.engine.player.y > this.level.pitY;
+  }
+
+  respawnAfterFall() {
+    const e = this.engine;
+    e.respawnPlayerAt(this.level.spawn.x, this.level.spawn.y);
+    e.player.lives = e.player.maxLives;
+    return true;
+  }
+
+  sectorColor(i) {
+    const lv = LEVELS[i];
+    const trim = lv && lv.theme ? lv.theme.platformTrim : "#00F0FF";
+    return /^#[0-9a-f]{6}$/i.test(trim || "") ? trim : "#00F0FF";
+  }
+
+  isCompleted(i) {
+    return Progression.isCompleted(this.engine.saveData, i);
+  }
+
+  isLocked(i) {
+    return !Progression.isUnlocked(this.engine.saveData, i);
+  }
+
+  /* Texto del requisito de un portal bloqueado (sector anterior o piezas de hardware para el Ω) */
+  requirementText(i) {
+    const lv = LEVELS[i];
+    if (lv && lv.secret) return `HARDWARE ${countHardware(this.engine.saveData)}/${HardwareRewards.secretRequirement()}`;
+    return `REQUIERE ${Progression.tag(i - 1)}`;
+  }
+
+  /* Botón contextual táctil: sólo frente a un portal ABIERTO (o la terminal de la Armería) */
+  contextAction() {
+    if (this.entering) return null;
+    if (this.near && !this.isLocked(this.near.level)) return { label: "ENTRAR", icon: "⏎" };
+    if (!this.near && this.nearTerminal) return { label: "ARMERÍA", icon: "⚙" };
+    return null;
+  }
+
+  /* Intento de entrar en un portal bloqueado: error grave + aviso en pantalla */
+  denyPortal(pt) {
+    const e = this.engine;
+    if (this.lockCd > 0) return;
+    this.lockCd = 0.45;
+    const secret = LEVELS[pt.level] && LEVELS[pt.level].secret;
+    e.sound.playLockedError();
+    e.shakeImpulse(1, 0, 0.12);
+    this.lockMsg = secret
+      ? { text: "ARCHIVO SELLADO: FALTA HARDWARE", sub: `LOCKED // ${this.requirementText(pt.level)} PIEZAS`, timer: 1.8 }
+      : { text: "COMPLETA EL SECTOR ANTERIOR", sub: `LOCKED // ${this.requirementText(pt.level)}`, timer: 1.8 };
+    pt.denyFx = 0.5;
+    e.particles.emit(pt.x + pt.w / 2, pt.y - pt.h / 2, 14, { color: "#F59E0B", speedMin: 60, speedMax: 180, gravity: 0, lifeMin: 0.2, lifeMax: 0.45 });
+    Haptics.play("denied");
+  }
+
+  preUpdate(dt) {
+    const e = this.engine;
+    const p = e.player;
+    this.t += dt;
+    p.lives = Math.max(p.lives, 1);
+    if (this.lockCd > 0) this.lockCd -= dt;
+    if (this.lockMsg) {
+      this.lockMsg.timer -= dt;
+      if (this.lockMsg.timer <= 0) this.lockMsg = null;
+    }
+    const pcx = p.x + p.w / 2;
+    this.near = null;
+    for (const pt of this.portals) {
+      if (pt.denyFx > 0) pt.denyFx -= dt;
+      const inside = pcx > pt.x - 8 && pcx < pt.x + pt.w + 8 && p.y + p.h > pt.y - pt.h && p.y + p.h <= pt.y + 8;
+      pt.glow += ((inside ? 1 : 0) - pt.glow) * Math.min(1, dt * 8);
+      if (inside) this.near = pt;
+      // Chispas del portal (sólo los abiertos)
+      if (!this.isLocked(pt.level) && Math.random() < 0.08 && Math.abs(pt.x - e.cameraX - CANVAS_WIDTH / 2) < CANVAS_WIDTH) {
+        e.particles.emit(pt.x + pt.w / 2 + (Math.random() - 0.5) * pt.w * 0.6, pt.y - 20, 1, {
+          color: this.sectorColor(pt.level),
+          speedMin: 20,
+          speedMax: 60,
+          angleMin: Math.PI * 1.3,
+          angleMax: Math.PI * 1.7,
+          gravity: -30,
+          lifeMin: 0.6,
+          lifeMax: 1.1
+        });
+      }
+    }
+    const tm = this.terminal;
+    this.nearTerminal = pcx > tm.x - 12 && pcx < tm.x + tm.w + 12;
+    this.updatePad(dt);
+  }
+
+  onAbility() {
+    const e = this.engine;
+    if (this.entering) return;
+    if (this.near) {
+      if (this.isLocked(this.near.level)) this.denyPortal(this.near);
+      else this.enterPortal(this.near);
+    } else if (this.nearTerminal) {
+      e.sound.playShopBuy();
+      e.openShop("hub");
+    } else {
+      e.addFloatText(e.player.x + e.player.w / 2, e.player.y - 20, "Acércate a un portal", "#94A3B8");
+    }
+  }
+
+  enterPortal(pt) {
+    const e = this.engine;
+    if (this.isLocked(pt.level)) {
+      this.denyPortal(pt);
+      return;
+    }
+    this.entering = true;
+    e.sound.playTeleportIn();
+    e.particles.emitRing(pt.x + pt.w / 2, pt.y - pt.h / 2, 120, this.sectorColor(pt.level), 0.45);
+    e.transition.start("iris", () => e.loadLevel(pt.level, false));
+  }
+
+  addLights(L) {
+    const camX = this.engine.cameraX;
+    for (const pt of this.portals) {
+      const sx = pt.x + pt.w / 2 - camX;
+      if (sx < -300 || sx > CANVAS_WIDTH + 300) continue;
+      if (this.isLocked(pt.level)) L.add(sx, pt.y - pt.h / 2, 120, "#F59E0B", 0.35 + (pt.denyFx > 0 ? pt.denyFx : 0), true);
+      else L.add(sx, pt.y - pt.h / 2, 210 + pt.glow * 60, this.sectorColor(pt.level), 0.75 + pt.glow * 0.25, true);
+    }
+    const tm = this.terminal;
+    L.add(tm.x + tm.w / 2 - camX, tm.y - tm.h + 24, 150, "#FACC15", 0.7, true);
+    // CosmoPad: propulsores naranja (más intensos al acelerar) y panel holográfico cian
+    const pad = this.pad;
+    const px = pad.cx - camX;
+    if (px > -300 && px < CANVAS_WIDTH + 300) {
+      L.add(px - 40 * pad.scale, pad.cy, 110 + pad.rev * 120, "#FF6B00", 0.55 + pad.rev * 0.45, true);
+      L.add(px, pad.cy - 40, 120, "#00F0FF", 0.5, true);
+    }
+    const lx = 1800 - camX;
+    if (lx > -500 && lx < CANVAS_WIDTH + 500) L.add(lx, 205, 300, "#00F0FF", 0.5, true);
+  }
+
+  drawWorldBack(ctx) {
+    const e = this.engine;
+    const camX = e.cameraX;
+    const vp = Renderer25D.vanishingPoint(e.cameraY);
+    this.drawWing2(ctx, camX);
+    this.drawHubLogo(ctx, camX);
+    for (const pt of this.portals) {
+      const sx = pt.x - camX;
+      if (sx + pt.w < -160 || sx > CANVAS_WIDTH + 160) continue;
+      this.drawPortal(ctx, pt, sx, vp);
+    }
+    this.drawTerminal(ctx, this.terminal.x - camX, vp);
+  }
+
+  /* Logotipo holográfico CosmoBot en el centro del ala 1 (dos proyectores en el suelo) */
+  drawHubLogo(ctx, camX) {
+    const cx = 1800 - camX;
+    if (cx < -520 || cx > CANVAS_WIDTH + 520) return;
+    const cy = 205;
+    const t = this.t;
+    ctx.save();
+    // Haces de los proyectores
+    for (const side of [-1, 1]) {
+      const px = cx + side * 300;
+      const g = ctx.createLinearGradient(px, 540, cx + side * 210, cy);
+      g.addColorStop(0, "rgba(0, 240, 255, 0.28)");
+      g.addColorStop(1, "rgba(0, 240, 255, 0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(px - 8, 540);
+      ctx.lineTo(cx + side * 260, cy - 70);
+      ctx.lineTo(cx + side * 150, cy + 80);
+      ctx.lineTo(px + 8, 540);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#1E293B";
+      ctx.fillRect(px - 12, 528, 24, 12);
+      ctx.fillStyle = side < 0 ? "#00F0FF" : "#FF6B00";
+      ctx.fillRect(px - 8, 526, 16, 3);
+    }
+    // Parpadeo holográfico ocasional
+    const flicker = Math.sin(t * 23) > 0.96 ? 0.55 : 1;
+    ctx.globalAlpha = 0.92 * flicker;
+    drawCosmoLogo(ctx, cx, cy, 60, t, { glow: Renderer25D.quality !== "low" });
+    ctx.restore();
+  }
+
+  /* Plataforma de aterrizaje y CosmoPad aparcada (por delante de las plataformas, detrás de CosmoBot) */
+  drawWorldFront(ctx) {
+    const e = this.engine;
+    const pad = this.pad;
+    const sx = pad.cx - e.cameraX;
+    if (sx < -260 || sx > CANVAS_WIDTH + 260) return;
+    const t = this.t;
+    ctx.save();
+    // Marcas de aterrizaje: anillo naranja y balizas cian que recorren el borde
+    const topY = HUB_PAD.y;
+    ctx.strokeStyle = "rgba(255, 107, 0, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(sx, topY + 3, 70, 5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const n = 7;
+    for (let k = 0; k < n; k++) {
+      const bx = HUB_PAD.x - e.cameraX + 10 + (k * (HUB_PAD.w - 20)) / (n - 1);
+      const on = Math.floor(t * 6) % n === k || pad.rev > 0.5;
+      ctx.fillStyle = on ? "#00F0FF" : "rgba(0, 240, 255, 0.25)";
+      ctx.fillRect(bx - 3, topY + 12, 6, 3);
+    }
+    ctx.font = "900 10px 'Yu Gothic', 'Meiryo', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#FF6B00";
+    ctx.fillText(`${COSMO_BRAND.padKana} · COSMOPAD · BAY-01`, sx, topY + 26);
+    // Sombra de la nave sobre la plataforma
+    ctx.fillStyle = "rgba(2, 6, 23, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(sx + 6, topY + 1, 60, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // La nave, con un ligero balanceo en reposo y temblor al acelerar
+    const shake = pad.rev > 0.3 ? (Math.random() - 0.5) * pad.rev * 2.4 : 0;
+    ctx.translate(sx + shake, pad.cy + Math.sin(t * 1.8) * 1.2);
+    ctx.scale(pad.scale, pad.scale);
+    drawCosmoPad(ctx, 0, 0, { skin: getShipSkin(e.saveData), time: t, idle: true, rev: pad.rev, gear: true });
+    ctx.restore();
+  }
+
+  /* Ala Neo-Tokio: haz del ascensor de luz y rótulo de la pasarela */
+  drawWing2(ctx, camX) {
+    const e = this.engine;
+    const t = this.t;
+    const el = e.platforms.find((p) => p.elevator);
+    if (el) {
+      const sx = el.x - camX;
+      if (sx > -200 && sx < CANVAS_WIDTH + 200) {
+        ctx.save();
+        const g = ctx.createLinearGradient(sx, 0, sx + el.w, 0);
+        g.addColorStop(0, "rgba(255, 43, 214, 0)");
+        g.addColorStop(0.5, `rgba(255, 43, 214, ${0.22 + 0.08 * Math.sin(t * 4)})`);
+        g.addColorStop(1, "rgba(255, 43, 214, 0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(sx, 120, el.w, 420);
+        ctx.strokeStyle = "rgba(255, 43, 214, 0.6)";
+        ctx.lineWidth = 2;
+        for (let k = 0; k < 4; k++) {
+          const yy = 540 - ((t * 90 + k * 105) % 420);
+          ctx.beginPath();
+          ctx.moveTo(sx + 10, yy);
+          ctx.lineTo(sx + el.w - 10, yy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+    const deckX = 3600 - camX;
+    if (deckX < CANVAS_WIDTH + 100 && deckX + 3300 > -100) {
+      ctx.save();
+      ctx.font = "900 20px 'Yu Gothic', 'Meiryo', sans-serif";
+      ctx.fillStyle = "#FF2BD6";
+      ctx.fillText("ネオ東京ウィング · S11-S20", deckX + 20, 356);
+      ctx.fillStyle = "rgba(255, 43, 214, 0.35)";
+      ctx.fillRect(deckX, 324, 3300, 6);
+      ctx.restore();
+    }
+  }
+
+  drawPortal(ctx, pt, sx, vp) {
+    const lv = LEVELS[pt.level];
+    const locked = this.isLocked(pt.level);
+    const cleared = !locked && this.isCompleted(pt.level);
+    const col = locked ? "#64748B" : this.sectorColor(pt.level);
+    const top = pt.y - pt.h;
+    const pillar = 18;
+    const lintel = 22;
+    const base = locked ? "#111827" : "#1E293B";
+    const d = RENDER_25D.platformDepth * 1.6;
+    const t = this.t;
+
+    ctx.save();
+    // Volumen extruido del arco (pilares + dintel) hacia el punto de fuga
+    if (Renderer25D.enabled && Renderer25D.quality !== "low") {
+      Renderer25D.drawBoxVolume(ctx, sx, top, pillar, pt.h, vp, d, base, col);
+      Renderer25D.drawBoxVolume(ctx, sx + pt.w - pillar, top, pillar, pt.h, vp, d, base, col);
+      Renderer25D.drawBoxVolume(ctx, sx - 6, top - lintel, pt.w + 12, lintel, vp, d, base, col);
+    }
+
+    const cx = sx + pt.w / 2;
+    const cy = top + pt.h / 2;
+    const iw = pt.w - pillar * 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx + pillar, top, iw, pt.h);
+    ctx.clip();
+    if (locked) {
+      // Portal apagado tras una barrera holográfica roja / ámbar
+      ctx.fillStyle = "rgba(2, 6, 23, 0.94)";
+      ctx.fillRect(sx + pillar, top, iw, pt.h);
+      const deny = pt.denyFx > 0 ? pt.denyFx / 0.5 : 0;
+      ctx.fillStyle = `rgba(239, 68, 68, ${0.12 + deny * 0.3 + Math.sin(t * 3) * 0.04})`;
+      ctx.fillRect(sx + pillar, top, iw, pt.h);
+      ctx.strokeStyle = `rgba(245, 158, 11, ${0.4 + deny * 0.5})`;
+      ctx.lineWidth = 2;
+      const off = (t * 26) % 18;
+      for (let k = -pt.h; k < iw + pt.h; k += 18) {
+        ctx.beginPath();
+        ctx.moveTo(sx + pillar + k + off, top);
+        ctx.lineTo(sx + pillar + k + off - pt.h, top + pt.h);
+        ctx.stroke();
+      }
+      // Línea de escaneo
+      const scan = top + ((t * 70) % pt.h);
+      ctx.fillStyle = "rgba(252, 165, 165, 0.45)";
+      ctx.fillRect(sx + pillar, scan, iw, 2);
+    } else {
+      // Vórtice con el color del sector
+      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, pt.h * 0.6);
+      g.addColorStop(0, "#FFFFFF");
+      g.addColorStop(0.25, Renderer25D.withAlpha(col, 0.85));
+      g.addColorStop(1, "rgba(2, 6, 23, 0.9)");
+      ctx.fillStyle = g;
+      ctx.fillRect(sx + pillar, top, iw, pt.h);
+      ctx.strokeStyle = Renderer25D.withAlpha(col, 0.55 + pt.glow * 0.4);
+      ctx.lineWidth = 2;
+      for (let k = 0; k < 4; k++) {
+        const r = ((t * 40 + k * 22) % 88) + 6;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r * 0.55, r, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Caras frontales del arco
+    ctx.fillStyle = base;
+    ctx.fillRect(sx, top, pillar, pt.h);
+    ctx.fillRect(sx + pt.w - pillar, top, pillar, pt.h);
+    ctx.fillRect(sx - 6, top - lintel, pt.w + 12, lintel);
+    ctx.fillStyle = locked ? "rgba(245, 158, 11, 0.55)" : col;
+    ctx.fillRect(sx + pillar - 3, top, 3, pt.h);
+    ctx.fillRect(sx + pt.w - pillar, top, 3, pt.h);
+    ctx.fillRect(sx - 6, top - 3, pt.w + 12, 3);
+
+    // Placa con el número y el nombre del sector
+    ctx.textAlign = "center";
+    ctx.fillStyle = locked ? "#94A3B8" : "#F8FAFC";
+    ctx.font = "900 13px 'Segoe UI', sans-serif";
+    ctx.fillText(Progression.tag(pt.level), cx, top - lintel + 15);
+    ctx.font = "800 11px 'Segoe UI', sans-serif";
+    ctx.fillStyle = locked ? "#64748B" : Renderer25D.withAlpha(col, 0.95);
+    ctx.fillText(lv.shortName.toUpperCase(), cx, top - lintel - 10);
+
+    if (locked) {
+      // Candado holográfico y requisito
+      const ly = cy - 8;
+      ctx.strokeStyle = "#F59E0B";
+      ctx.fillStyle = "#F59E0B";
+      ctx.shadowColor = "#EF4444";
+      ctx.shadowBlur = Renderer25D.quality === "low" ? 0 : 12;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(cx, ly - 8, 11, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      drawRoundedRect(ctx, cx - 16, ly - 8, 32, 26, 5);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#0F172A";
+      ctx.beginPath();
+      ctx.arc(cx, ly + 3, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(cx - 1.5, ly + 4, 3, 8);
+      ctx.font = "900 9px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#FCA5A5";
+      ctx.fillText("LOCKED", cx, ly + 38);
+      ctx.fillStyle = "#FDE68A";
+      ctx.fillText(this.requirementText(pt.level), cx, ly + 50);
+    } else if (lv.hardware && lv.hardware.length) {
+      // Piezas de Hardware del sector (iluminadas las recogidas)
+      const owned = (this.engine.saveData.hardware && this.engine.saveData.hardware[String(lv.id)]) || [];
+      lv.hardware.forEach((hw, k) => {
+        drawHardwareIcon(ctx, hw.type, cx + (k - 1) * 26, top - lintel - 32, 18, owned.includes(hw.type) ? 1 : 0.22);
+      });
+      if (cleared) {
+        ctx.font = "800 9px 'Segoe UI', sans-serif";
+        ctx.fillStyle = "#FDE68A";
+        ctx.fillText(`HW ${owned.length}/${lv.hardware.length}`, cx, top - lintel - 48);
+      }
+    }
+
+    // Sector completado: marca ✓ y rótulo CLEARED
+    if (cleared) {
+      ctx.fillStyle = "#22C55E";
+      ctx.beginPath();
+      ctx.arc(sx + pt.w - 4, top - lintel + 2, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(sx + pt.w - 9, top - lintel + 2);
+      ctx.lineTo(sx + pt.w - 5, top - lintel + 6);
+      ctx.lineTo(sx + pt.w + 2, top - lintel - 3);
+      ctx.stroke();
+      drawRoundedRect(ctx, cx - 34, top + 8, 68, 17, 5);
+      ctx.fillStyle = "rgba(20, 83, 45, 0.9)";
+      ctx.fill();
+      ctx.strokeStyle = "#22C55E";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.fillStyle = "#BBF7D0";
+      ctx.font = "900 10px 'Segoe UI', sans-serif";
+      ctx.fillText("✓ CLEARED", cx, top + 20);
+
+      // Récord del sector: rango y mejor tiempo
+      const rec = Records.get(this.engine.saveData, lv);
+      if (rec && rec.time) {
+        drawRoundedRect(ctx, cx - 44, top + 30, 88, 30, 6);
+        ctx.fillStyle = "rgba(2, 6, 23, 0.85)";
+        ctx.fill();
+        ctx.strokeStyle = RANK_COLORS[rec.rank] || "#CBD5E1";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.font = "900 17px 'Segoe UI', sans-serif";
+        ctx.fillStyle = RANK_COLORS[rec.rank] || "#CBD5E1";
+        ctx.fillText(rec.rank || "-", cx - 28, top + 52);
+        ctx.font = "800 10px 'Segoe UI', sans-serif";
+        ctx.fillStyle = "#E2E8F0";
+        ctx.fillText(formatTime(rec.time), cx + 10, top + 43);
+        ctx.fillStyle = "#94A3B8";
+        ctx.font = "700 8px 'Segoe UI', sans-serif";
+        ctx.fillText(rec.noHit ? "SIN DAÑO ✓" : `×${rec.clears}`, cx + 10, top + 55);
+      }
+    }
+
+    // Resalte cuando CosmoBot está delante
+    if (pt.glow > 0.05) {
+      ctx.globalAlpha = pt.glow;
+      ctx.strokeStyle = locked ? "#F59E0B" : col;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(sx - 9, top - lintel - 3, pt.w + 18, pt.h + lintel + 3);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  drawTerminal(ctx, sx, vp) {
+    const tm = this.terminal;
+    if (sx + tm.w < -60 || sx > CANVAS_WIDTH + 60) return;
+    const top = tm.y - tm.h;
+    ctx.save();
+    if (Renderer25D.enabled && Renderer25D.quality !== "low") {
+      Renderer25D.drawBoxVolume(ctx, sx, top, tm.w, tm.h, vp, RENDER_25D.platformDepth * 1.4, "#334155", "#FACC15");
+    }
+    ctx.fillStyle = "#1E293B";
+    drawRoundedRect(ctx, sx, top, tm.w, tm.h, 8);
+    ctx.fill();
+    ctx.fillStyle = "#020617";
+    ctx.fillRect(sx + 10, top + 10, tm.w - 20, 40);
+    ctx.fillStyle = "#FACC15";
+    ctx.font = "900 12px 'Segoe UI', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("ARMERÍA", sx + tm.w / 2, top + 28);
+    ctx.fillStyle = `rgba(250, 204, 21, ${0.4 + Math.sin(this.t * 4) * 0.3})`;
+    ctx.fillText("◈ " + this.engine.saveData.dataBits, sx + tm.w / 2, top + 44);
+    for (let k = 0; k < 3; k++) {
+      ctx.fillStyle = ["#F43F5E", "#22C55E", "#38BDF8"][k];
+      ctx.fillRect(sx + 18 + k * 22, top + 62, 14, 8);
+    }
+    if (this.nearTerminal) {
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(sx - 4, top - 4, tm.w + 8, tm.h + 4);
+    }
+    ctx.restore();
+  }
+
+  drawHUD(ctx) {
+    const e = this.engine;
+    const total = totalHardware();
+    const campaign = CAMPAIGN_LENGTH();
+    const done = LEVELS.slice(0, campaign).filter((lv, i) => Progression.isCompleted(e.saveData, i)).length;
+    const x = CANVAS_WIDTH / 2 - 230;
+    const y = 70;
+    drawModePanel(ctx, x, y, 460, 34, "rgba(0, 240, 255, 0.45)");
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "800 12px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "#E2E8F0";
+    const maxTag = Progression.tag(Progression.sync(e.saveData));
+    ctx.fillText(`HUB ORBITAL · Completados ${done}/${campaign} · Abierto hasta ${maxTag} · Hardware ${countHardware(e.saveData)}/${total}`, CANVAS_WIDTH / 2, y + 21);
+
+    const touch = e.touchMode;
+    const key = touch ? "BOTÓN ⏎" : "E";
+    let prompt = null;
+    let color = "#FACC15";
+    if (this.near) {
+      const lv = LEVELS[this.near.level];
+      const tag = Progression.tag(this.near.level);
+      if (this.isLocked(this.near.level)) {
+        prompt = `🔒 ${tag} ${lv.shortName} · LOCKED // ${this.requirementText(this.near.level)}`;
+        color = "#F59E0B";
+      } else {
+        prompt = `${key}  ENTRAR · ${tag} ${lv.shortName}${this.isCompleted(this.near.level) ? " · CLEARED ✓" : ""}`;
+        color = this.sectorColor(this.near.level);
+      }
+    } else if (this.nearTerminal) {
+      prompt = `${touch ? "BOTÓN ⚙" : "E"}  ABRIR ARMERÍA`;
+    }
+    if (prompt) {
+      const w = Math.max(260, prompt.length * 8.5);
+      const py = CANVAS_HEIGHT - 70;
+      drawModePanel(ctx, CANVAS_WIDTH / 2 - w / 2, py, w, 36, color);
+      ctx.font = "900 15px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fillText(prompt, CANVAS_WIDTH / 2, py + 24);
+    }
+
+    // Aviso de portal bloqueado
+    const m = this.lockMsg;
+    if (m) {
+      const a = clamp(m.timer / 0.3, 0, 1);
+      const shake = m.timer > 1.5 ? Math.sin(m.timer * 80) * 4 : 0;
+      ctx.globalAlpha = a;
+      const w = 470;
+      const py = CANVAS_HEIGHT / 2 - 70;
+      drawRoundedRect(ctx, CANVAS_WIDTH / 2 - w / 2 + shake, py, w, 64, 12);
+      ctx.fillStyle = "rgba(69, 10, 10, 0.92)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#F59E0B";
+      ctx.stroke();
+      ctx.font = "900 20px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#FDE68A";
+      ctx.fillText(`🔒 ${m.text}`, CANVAS_WIDTH / 2 + shake, py + 29);
+      ctx.font = "800 12px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#FCA5A5";
+      ctx.fillText(m.sub, CANVAS_WIDTH / 2 + shake, py + 50);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
+  energyLabel() {
+    return this.engine.touchMode ? "HUB · BOTÓN CONTEXTUAL PARA INTERACTUAR" : "HUB · E PARA INTERACTUAR";
+  }
+}

@@ -1,0 +1,4 @@
+# Copia de distribución generada (tools/build-single-file.ps1)
+dist/
+# Instalador de Claude Code: no forma parte del juego
+install.cmd
