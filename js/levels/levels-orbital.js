@@ -16,7 +16,8 @@ function buildOrbitalSector(spec) {
   const S = (x, y, w, h, extra) => Object.assign({ x, y, w, h, kind: "solid" }, extra || {});
   const b = { x: 0, i: 0, P: [], E: [], HZ: [], AS: [], LB: [], rings: [], spots: [], checkpoints: [], d: spec.difficulty || 1 };
   const ground = (x, w) => b.P.push(S(x, G, w, 90));
-  const crawler = (x0, w) => b.E.push({ type: "crawler-01", x: x0 + w / 2, y: G, minX: x0 + 16, maxX: x0 + w - 46, speed: 72 + b.d * 9 });
+  // y = cara superior de la superficie que patrulla (por defecto el suelo; en pilares, su techo)
+  const crawler = (x0, w, y = G) => b.E.push({ type: "crawler-01", x: x0 + w / 2, y, minX: x0 + 16, maxX: x0 + w - 46, speed: 72 + b.d * 9 });
   const eye = (x, y) => b.E.push({ type: "hover-eye", x, y, ampY: 26, speed: 2.1 + b.d * 0.15, phase: b.i * 0.7 });
 
   const T = {
@@ -50,7 +51,7 @@ function buildOrbitalSector(spec) {
       b.P.push(S(x + 520, G - 200, 260, 290));
       b.spots.push({ x: x + 360, y: G - 372 });
       if (b.d >= 2) b.E.push({ type: "prism-turret", x: x + 730, y: G - 200, mount: "floor", facing: -1, offset: b.i * 0.3 });
-      else crawler(x + 520, 260);
+      else crawler(x + 520, 260, G - 200); // sobre el pilar, no dentro
       b.x = x + 780;
     },
     // Corriente ascendente en mitad de un foso hasta una plataforma elevada
@@ -96,7 +97,7 @@ function buildOrbitalSector(spec) {
       b.P.push(S(x + 480, G - 200, 220, 290));
       b.spots.push({ x: x + 395, y: G - 300 });
       if (b.d >= 3) b.E.push({ type: "prism-turret", x: x + 650, y: G - 200, mount: "floor", facing: -1, offset: b.i * 0.4 });
-      else crawler(x + 480, 220);
+      else crawler(x + 480, 220, G - 200); // sobre el pilar, no dentro
       b.x = x + 700;
     },
     // Ascensor de luz hasta una pasarela alta (ruta baja con pinchos de plasma)
@@ -108,8 +109,7 @@ function buildOrbitalSector(spec) {
       ground(x + 320, 440);
       b.HZ.push({ type: "plasma-spikes", x: x + 470, y: G - 18, w: 120, h: 18 });
       b.spots.push({ x: x + 700, y: G - 330 });
-      crawler(x + 340, 400);
-      b.E[b.E.length - 1].y = G - 280;
+      crawler(x + 340, 400, G - 280);
       if (b.d >= 2) eye(x + 560, G - 400);
       b.x = x + 760;
     },

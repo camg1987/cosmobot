@@ -10,7 +10,9 @@
    Sector secreto Ω (js/levels/level-secret.js): va al final de LEVELS con secret: true, NO forma
    parte de la cadena lineal y se abre al reunir piezas de hardware (HardwareRewards). */
 
-const SECRET_LEVEL_ID = 21;
+/* Id del Sector Ω: 99 desde el guardado v3 (antes 21; los sectores S21-S30 usan ahora 21-30) */
+const SECRET_LEVEL_ID = 99;
+const LEGACY_SECRET_LEVEL_ID = 21;
 
 /* Nº de sectores de la campaña (los secretos van siempre al final de LEVELS) */
 function CAMPAIGN_LENGTH() {

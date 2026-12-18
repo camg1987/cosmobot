@@ -1,5 +1,5 @@
 "use strict";
-/* Hub Orbital: CosmoBot camina entre los portales de los 20 sectores (único punto de entrada).
+/* Hub Orbital: CosmoBot camina entre los portales de los 30 sectores (único punto de entrada).
    · Progresión lineal (js/core/progression.js): sólo S01 abierto al empezar; el Sector N se
      abre al completar el N-1. Los portales bloqueados se ven apagados tras una barrera
      holográfica roja/ámbar con candado (LOCKED // REQUIERE S0X); al intentar entrar suena un
@@ -349,6 +349,18 @@ class HubMode extends LevelModeBase {
       ctx.fillText("ネオ東京ウィング · S11-S20", deckX + 20, 356);
       ctx.fillStyle = "rgba(255, 43, 214, 0.35)";
       ctx.fillRect(deckX, 324, 3300, 6);
+      ctx.restore();
+    }
+    // Ala 3 "Horizonte" (S21-S30): rótulo y franja ámbar a lo largo de su tramo de pasarela
+    const w3 = HUB_WING3.x - camX;
+    const w3len = this.level.worldWidth - HUB_WING3.x;
+    if (w3 < CANVAS_WIDTH + 100 && w3 + w3len > -100) {
+      ctx.save();
+      ctx.font = "900 20px 'Yu Gothic', 'Meiryo', sans-serif";
+      ctx.fillStyle = "#FACC15";
+      ctx.fillText("地平線ウィング · S21-S30", w3 + 20, 356);
+      ctx.fillStyle = "rgba(250, 204, 21, 0.35)";
+      ctx.fillRect(w3, 324, w3len, 6);
       ctx.restore();
     }
   }

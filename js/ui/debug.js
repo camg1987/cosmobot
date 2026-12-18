@@ -25,7 +25,8 @@ function initDebug(engine) {
     stored = null;
   }
   const autotest = params.get("autotest") === "1";
-  if (!autotest && params.get("debug") !== "1" && stored !== "1") return null;
+  const validate = params.get("validate") === "1";
+  if (!autotest && !validate && params.get("debug") !== "1" && stored !== "1") return null;
 
   window.cosmo = engine;
   const dbg = {
@@ -43,6 +44,7 @@ function initDebug(engine) {
     },
 
     drawWorld(ctx, camX) {
+      this.drawValidation(ctx, camX);
       if (!this.hitboxes) return;
       const box = (o, color) => {
         if (!o) return;
@@ -62,6 +64,10 @@ function initDebug(engine) {
       ctx.restore();
     },
 
+    drawValidation(ctx, camX) {
+      if (this.validation && this.validation.level === engine.level) ValidatorReport.drawOverlay(ctx, camX, this.validation.report);
+    },
+
     drawScreen(ctx) {
       if (!this.panel) return;
       const e = engine;
@@ -74,8 +80,10 @@ function initDebug(engine) {
         `CosmoBot ${Math.round(p.x)}, ${Math.round(p.y)} · v ${Math.round(p.vx)}, ${Math.round(p.vy)}`,
         `cám ${Math.round(e.cameraX)}, ${Math.round(e.cameraY)} · zoom ${e.cameraZoom.toFixed(2)} / ${e.zoomCurrent.toFixed(2)}`,
         `enemigos ${c.enemiesActive}/${c.enemies} · plataformas ${c.platformsNear}/${c.platforms} · partículas ocultas ${c.particlesCulled}`,
-        `F2 hitbox ${this.hitboxes ? "ON" : "off"} · F3 dios ${this.god ? "ON" : "off"} · F4 bits · F6 meta · F7 sig. · F8 todo · F9 HW`
+        `F2 hitbox ${this.hitboxes ? "ON" : "off"} · F3 dios ${this.god ? "ON" : "off"} · F4 bits · F6 meta · F7 sig. · F8 todo · F9 HW · F10 validar`
       ];
+      const v = this.validation && this.validation.level === e.level ? this.validation.report : null;
+      if (v) lines.push(`VALIDADOR ${v.tag}: ${v.errors.length} errores · ${v.warnings.length} avisos${v.errors[0] ? " · " + v.errors[0] : v.warnings[0] ? " · " + v.warnings[0] : ""}`.slice(0, 92));
       if (this.errors.length) lines.push(`⚠ ${this.errors.length} error(es): ${this.errors[this.errors.length - 1]}`);
       ctx.save();
       GFX.screenTransform(ctx);
@@ -120,9 +128,19 @@ function initDebug(engine) {
         break;
       case "F9":
         for (const lv of LEVELS) if (lv.hardware && lv.hardware.length) e.saveData.hardware[String(lv.id)] = lv.hardware.map((h) => h.type);
+        Puzzles.claimRewards(e);
         HardwareRewards.check(e);
         Achievements.check(e);
         break;
+      case "F10": {
+        // Validador del sector actual: superficies alcanzables sobre el mundo + resumen en el panel
+        if (e.inHub) break;
+        const report = LevelValidator.validate(e.level);
+        dbg.validation = { level: e.level, report };
+        console.log(LevelValidator.format([report]).lines.join("\n"));
+        Toast.show(`VALIDADOR ${report.tag}`, `${report.errors.length} errores · ${report.warnings.length} avisos`, report.errors.length ? "secret" : "info");
+        break;
+      }
       case "Backquote":
         dbg.panel = !dbg.panel;
         break;
@@ -134,6 +152,17 @@ function initDebug(engine) {
 
   engine.debug = dbg;
   if (autotest) dbg.test = createAutoTest(engine, dbg);
+  // ?audit=1: auditoría de geometría (enemigos dentro de bloques, patrullas y margen vertical)
+  if (params.get("audit") === "1") {
+    const levels = [...LEVELS];
+    if (typeof HUB_LEVEL !== "undefined") levels.push(HUB_LEVEL);
+    const issues = SpawnSafety.audit(levels);
+    for (const it of issues) console.log(`AUDIT ${it.level} ${it.kind}: ${it.msg}`);
+    console.log(`AUDIT done:${issues.length} issues`);
+    document.body.dataset.audit = String(issues.length);
+  }
+  // ?validate=1: validador de niveles (viabilidad + defectos de datos) con informe en pantalla
+  if (validate) ValidatorReport.runAll();
   // ?scene=…: abre directamente una pantalla (capturas y pruebas de interfaz)
   const scene = params.get("scene");
   if (scene) {

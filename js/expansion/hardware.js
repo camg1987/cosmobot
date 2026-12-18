@@ -156,6 +156,8 @@ class HardwarePiece {
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(Math.sin(this.age * 2) * 0.25);
+    // Aura con forma de pieza de puzle: cada pieza completa un Holo-Puzle (js/core/puzzles.js)
+    if (typeof Puzzles !== "undefined") Puzzles.drawPieceGlyph(ctx, 0, 0, 52, info.color, a * 0.9);
     drawHardwareIcon(ctx, this.type, 0, 0, 24, a);
     ctx.restore();
   }

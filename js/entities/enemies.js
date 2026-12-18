@@ -666,25 +666,23 @@ class TurretX {
   }
 }
 
+/* Registro de los enemigos que se pueden colocar en los datos de un nivel (level.enemies[].type).
+   Las clases se resuelven al crear el enemigo, así que pueden estar en ficheros cargados después
+   (archetypes.js, enemies-neo2.js). El validador de niveles usa estas claves como tipos conocidos. */
+const ENEMY_FACTORIES = {
+  "crawler-01": (cfg) => new Crawler01(cfg),
+  "hover-eye": (cfg) => new HoverEye(cfg),
+  "turret-x": (cfg) => new TurretX(cfg),
+  "kamikaze-circuit": (cfg) => new KamikazeCircuit(cfg),
+  "prism-turret": (cfg) => new PrismTurret(cfg),
+  "pylon-battery": (cfg) => new PylonBattery(cfg),
+  "glitch-mimic": (cfg) => new GlitchMimic(cfg),
+  "spark-hopper": (cfg) => new SparkHopper(cfg),
+  "bomb-kite": (cfg) => new BombKite(cfg)
+};
+
 function createEnemyFromConfig(cfg) {
-  if (cfg.type === "hover-eye") {
-    return new HoverEye(cfg);
-  }
-  if (cfg.type === "turret-x") {
-    return new TurretX(cfg);
-  }
-  if (cfg.type === "kamikaze-circuit") {
-    return new KamikazeCircuit(cfg);
-  }
-  if (cfg.type === "prism-turret") {
-    return new PrismTurret(cfg);
-  }
-  if (cfg.type === "pylon-battery") {
-    return new PylonBattery(cfg);
-  }
-  if (cfg.type === "glitch-mimic") {
-    return new GlitchMimic(cfg);
-  }
-  return new Crawler01(cfg);
+  const make = ENEMY_FACTORIES[cfg.type] || ENEMY_FACTORIES["crawler-01"];
+  return make(cfg);
 }
 

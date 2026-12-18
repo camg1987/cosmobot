@@ -860,6 +860,36 @@ function drawGoalPortal(ctx, goal, cameraX, time, isDarkTheme) {
   ctx.restore();
 }
 
+/* Ranuras horizontales de la barra superior (coordenadas del canvas 1120×630). Cada elemento tiene
+   la suya y su texto se ajusta al ancho: nada se pisa aunque cambien las etiquetas o el nombre del
+   sector. La ranura "menu" queda libre para el botón HTML ⚙ Menú (css/styles.css · .mobile-menu-btn,
+   left = 694 / 1120 = 61.96 %, width = 96 / 1120 = 8.57 %). */
+const HUD_SLOTS = {
+  lives: { x: 26, w: 126 },
+  laser: { x: 160, w: 170 },
+  super: { x: 346, w: 170 },
+  giga: { x: 532, w: 150 },
+  menu: { x: 694, w: 96 },
+  bits: { x: 804, w: 92 },
+  title: { x: 906, w: 186 } // alineado a la derecha en x + w = 1092
+};
+
+/* Escribe text sin pasar de maxW: reduce el cuerpo hasta minSize y, si aún no cabe, recorta con «…» */
+function hudFitText(ctx, text, x, y, maxW, size, weight = 700, minSize = 8) {
+  let s = size;
+  ctx.font = `${weight} ${s}px 'Segoe UI', sans-serif`;
+  while (s > minSize && ctx.measureText(text).width > maxW) {
+    s -= 0.5;
+    ctx.font = `${weight} ${s}px 'Segoe UI', sans-serif`;
+  }
+  let t = text;
+  if (ctx.measureText(t).width > maxW) {
+    while (t.length > 1 && ctx.measureText(t + "…").width > maxW) t = t.slice(0, -1);
+    t = t.trimEnd() + "…";
+  }
+  ctx.fillText(t, x, y);
+}
+
 function drawHUD(ctx, player, level, enemiesLeft, totalEnemies, time, extra = {}) {
   const criticalMode = Boolean(extra.criticalMode);
   const totalDataBits = extra.totalDataBits || 0;
@@ -879,10 +909,12 @@ function drawHUD(ctx, player, level, enemiesLeft, totalEnemies, time, extra = {}
   // 1. Vidas (Núcleos 1..5 o 1 Rojo Pulsante en Modo Núcleo Crítico)
   ctx.fillStyle = criticalMode ? "#FCA5A5" : "#94A3B8";
   ctx.font = "700 10px 'Segoe UI', sans-serif";
-  ctx.fillText(criticalMode ? "COSMOBOT · NÚCLEO CRÍTICO ×2" : "COSMOBOT · NÚCLEOS", 26, 27);
+  hudFitText(ctx, criticalMode ? "NÚCLEO CRÍTICO ×2" : "COSMOBOT · NÚCLEOS", HUD_SLOTS.lives.x, 27, HUD_SLOTS.lives.w, 10);
 
-  const coreGap = player.maxLives >= 5 ? 22 : player.maxLives === 4 ? 25 : 28;
-  const coreW = player.maxLives >= 5 ? 17 : 20;
+  // Los núcleos se reparten dentro de su ranura (hasta 7 con asistencia + mejoras)
+  const baseCoreW = player.maxLives >= 5 ? 17 : 20;
+  const coreGap = Math.min(28, (HUD_SLOTS.lives.w - baseCoreW) / Math.max(1, player.maxLives - 1));
+  const coreW = Math.min(baseCoreW, coreGap - 3);
   for (let i = 0; i < player.maxLives; i++) {
     const active = i < player.lives;
     const nx = 26 + i * coreGap;
@@ -914,9 +946,9 @@ function drawHUD(ctx, player, level, enemiesLeft, totalEnemies, time, extra = {}
   }
 
   // 2. Barra de Energía Láser Plantar
-  const barX = 162;
+  const barX = HUD_SLOTS.laser.x;
   const barY = 34;
-  const barW = 198;
+  const barW = HUD_SLOTS.laser.w;
   const barH = 14;
   const energyRatio = clamp(player.hoverEnergy / (player.hoverEnergyMax || PHYSICS.hoverEnergyMax), 0, 1);
 
@@ -927,7 +959,7 @@ function drawHUD(ctx, player, level, enemiesLeft, totalEnemies, time, extra = {}
     : player.hoverDepleted
       ? "LÁSER PLANTAR (TOCA SUELO)"
       : "ENERGÍA LÁSER PLANTAR";
-  ctx.fillText(statusText, barX, 28);
+  hudFitText(ctx, statusText, barX, 28, barW, 10);
 
   drawRoundedRect(ctx, barX, barY, barW, barH, 6);
   ctx.fillStyle = "rgba(30, 41, 59, 0.95)";
@@ -949,20 +981,15 @@ function drawHUD(ctx, player, level, enemiesLeft, totalEnemies, time, extra = {}
   }
 
   // 3. Barra de Súper Ataque (se carga al eliminar enemigos)
-  const supX = 384;
+  const supX = HUD_SLOTS.super.x;
   const supY = 34;
-  const supW = 205;
+  const supW = HUD_SLOTS.super.w;
   const supH = 14;
   const superRatio = clamp(player.superEnergy / player.superMax, 0, 1);
   const superReady = player.superEnergy >= player.superMax;
 
   ctx.fillStyle = superReady ? PALETTE.superGold : "#94A3B8";
-  ctx.font = "700 10px 'Segoe UI', sans-serif";
-  ctx.fillText(
-    superReady ? "¡SÚPER LISTO! [K / X / ⚡]" : `SÚPER ATAQUE (${Math.round(superRatio * 100)}%)`,
-    supX,
-    28
-  );
+  hudFitText(ctx, superReady ? "¡SÚPER LISTO! [K / X / ⚡]" : `SÚPER ATAQUE (${Math.round(superRatio * 100)}%)`, supX, 28, supW, 10);
 
   drawRoundedRect(ctx, supX, supY, supW, supH, 6);
   ctx.fillStyle = "rgba(30, 41, 59, 0.95)";
@@ -992,29 +1019,35 @@ function drawHUD(ctx, player, level, enemiesLeft, totalEnemies, time, extra = {}
     ctx.restore();
   }
 
-  // 4. Contador de Data-Bits (Centro-Derecha, sin tapar el botón móvil)
+  // 4. Contador de Data-Bits (ranura propia, a la derecha del botón ⚙ Menú)
+  const bitsSlot = HUD_SLOTS.bits;
   ctx.save();
   ctx.textAlign = "left";
   ctx.fillStyle = "#94A3B8";
-  ctx.font = "700 10px 'Segoe UI', sans-serif";
-  ctx.fillText("DATA-BITS", 790, 27);
+  hudFitText(ctx, "DATA-BITS", bitsSlot.x, 27, bitsSlot.w, 10);
   ctx.fillStyle = PALETTE.superGold;
   ctx.shadowColor = PALETTE.superGold;
   ctx.shadowBlur = 8;
-  ctx.font = "800 14px 'Segoe UI', sans-serif";
-  ctx.fillText(`◈ ${totalDataBits + levelBits}`, 790, 47);
+  hudFitText(ctx, `◈ ${totalDataBits + levelBits}`, bitsSlot.x, 47, bitsSlot.w, 14, 800, 10);
   ctx.restore();
 
-  // 5. Info del Nivel y Enemigos
+  // Separador fino entre Data-Bits y el título del sector
+  const titleSlot = HUD_SLOTS.title;
+  ctx.fillStyle = "rgba(0, 240, 255, 0.22)";
+  ctx.fillRect(titleSlot.x - 6, 20, 1, 34);
+
+  // 5. Info del Nivel y Enemigos (alineado a la derecha, sin invadir la ranura de Data-Bits)
+  const titleRight = titleSlot.x + titleSlot.w;
   ctx.textAlign = "right";
   ctx.fillStyle = PALETTE.white;
-  ctx.font = "700 13px 'Segoe UI', sans-serif";
-  ctx.fillText(level.name.toUpperCase(), CANVAS_WIDTH - 28, 31);
+  const lvTitle = level.shortName && typeof level.id === "number" && !level.secret
+    ? `NIVEL ${level.id} · ${level.shortName}`
+    : level.shortName || level.name;
+  hudFitText(ctx, lvTitle.toUpperCase(), titleRight, 31, titleSlot.w, 13, 700, 9);
 
   const defeated = totalEnemies - enemiesLeft;
   ctx.fillStyle = PALETTE.neonBlue;
-  ctx.font = "600 11px 'Segoe UI', sans-serif";
-  ctx.fillText(`ENEMIGOS: ${defeated}/${totalEnemies}`, CANVAS_WIDTH - 28, 49);
+  hudFitText(ctx, `ENEMIGOS: ${defeated}/${totalEnemies}`, titleRight, 49, titleSlot.w, 11, 600);
 
   ctx.restore();
 }
@@ -1022,9 +1055,9 @@ function drawHUD(ctx, player, level, enemiesLeft, totalEnemies, time, extra = {}
 /* Indicador del Modo Giga-CosmoBot en la franja libre de la barra superior (entre el Súper y los
    Data-Bits): LISTO (READY), ACTIVO con cuenta atrás de 20.0 s o AGOTADO (USED) */
 function drawGigaHUD(ctx, giga, time) {
-  const x = 606;
+  const x = HUD_SLOTS.giga.x;
   const y = 34;
-  const w = 168;
+  const w = HUD_SLOTS.giga.w;
   const h = 14;
   const active = giga.active;
   const ready = giga.state === "ready";
@@ -1037,11 +1070,7 @@ function drawGigaHUD(ctx, giga, time) {
   ctx.font = "700 10px 'Segoe UI', sans-serif";
   ctx.textAlign = "left";
   ctx.fillStyle = ready || active ? color : "#94A3B8";
-  ctx.fillText(
-    active ? `GIGA ACTIVO · ${Math.max(0, giga.timer).toFixed(1)}s` : ready ? "GIGA · LISTO (READY) [G]" : "GIGA · AGOTADO (USED)",
-    x,
-    28
-  );
+  hudFitText(ctx, active ? `GIGA ACTIVO · ${Math.max(0, giga.timer).toFixed(1)}s` : ready ? "GIGA · LISTO (READY) [G]" : "GIGA · AGOTADO (USED)", x, 28, w, 10);
 
   drawRoundedRect(ctx, x, y, w, h, 6);
   ctx.fillStyle = "rgba(30, 41, 59, 0.95)";

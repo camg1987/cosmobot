@@ -9,7 +9,7 @@
 /* =======================================================================
    1B. PROGRESIÓN PERSISTENTE (localStorage), TIENDA, ARMAS Y SKINS
    ======================================================================= */
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 const SAVE_STORAGE_KEY = "cosmobot_hyper_circuit_save_v2";
 const SAVE_BACKUP_KEY = "cosmobot_hyper_circuit_save_backup";
 const SAVE_LEGACY_KEYS = ["novabot_circuit_runner_save_v1"];
@@ -238,6 +238,7 @@ const SaveManager = {
       gigaCoreOwned: false,       // Núcleo Giga-Transformación comprado
       hardware: {},               // { "6": ["chip", "stick"], ... } piezas ocultas por sector
       hardwareRewards: [],        // hitos de hardware ya cobrados (js/core/achievements.js)
+      puzzleRewards: [],          // ids de los Holo-Puzles completos ya cobrados (js/core/puzzles.js)
       equippedShipSkin: "standard",
       cameraZoom: 1,              // zoom de cámara elegido en la barra de zoom
       completedLevels: [],        // ids de los sectores completados (marcas ✓ del Hub)
@@ -304,6 +305,10 @@ const SaveManager = {
     if (Array.isArray(parsed.hardwareRewards)) {
       base.hardwareRewards = Array.from(new Set(parsed.hardwareRewards.map(Number).filter((n) => Number.isFinite(n))));
     }
+    if (Array.isArray(parsed.puzzleRewards)) {
+      const known = typeof PUZZLES !== "undefined" ? PUZZLES.map((p) => p.id) : null;
+      base.puzzleRewards = Array.from(new Set(parsed.puzzleRewards.filter((id) => typeof id === "string" && (!known || known.includes(id)))));
+    }
     if (Array.isArray(parsed.completedLevels)) {
       base.completedLevels = Array.from(new Set(parsed.completedLevels.map(Number).filter((n) => n >= 1 && n <= 99)));
     }
@@ -359,6 +364,28 @@ const SaveManager = {
     if (v < 2) {
       // v1 (NovaBot): sin récords, logros ni ajustes; la sanitización rellena los valores nuevos
       data.version = 2;
+    }
+    if (v < 3) {
+      // v3: el Sector Ω pasa del id 21 al 99 (los ids 21-30 son ahora los sectores S21-S30).
+      // En un guardado v2 el id 21 sólo podía ser el secreto: se traslada su marca, récord y fantasma.
+      const OLD = 21;
+      const NEW = 99;
+      if (Array.isArray(data.completedLevels)) {
+        data.completedLevels = data.completedLevels.map((id) => (Number(id) === OLD ? NEW : id));
+      }
+      if (data.records && typeof data.records === "object" && data.records[String(OLD)]) {
+        if (!data.records[String(NEW)]) data.records[String(NEW)] = data.records[String(OLD)];
+        delete data.records[String(OLD)];
+      }
+      if (data.hardware && typeof data.hardware === "object") delete data.hardware[String(OLD)];
+      try {
+        const ghost = localStorage.getItem(`cosmobot_ghost_${OLD}`);
+        if (ghost && !localStorage.getItem(`cosmobot_ghost_${NEW}`)) localStorage.setItem(`cosmobot_ghost_${NEW}`, ghost);
+        localStorage.removeItem(`cosmobot_ghost_${OLD}`);
+      } catch (_) {
+        /* sin acceso a localStorage: el fantasma se pierde, no pasa nada */
+      }
+      data.version = 3;
     }
     return data;
   },

@@ -77,6 +77,7 @@
               <div class="menu-btn-row">
                 <button class="ui-big-btn extras" id="btnOpenExtras" type="button">⏱ MODOS EXTRA</button>
                 <button class="ui-big-btn extras" id="btnOpenAchievements" type="button">🏆 LOGROS</button>
+                <button class="ui-big-btn extras puzzles" id="btnOpenPuzzles" type="button">🧩 PUZLES</button>
                 <button class="ui-big-btn" id="btnOpenSettings" type="button">⚙ AJUSTES</button>
               </div>
             </div>
@@ -185,6 +186,7 @@
               <button class="shop-tab-btn active" data-tab="modes" type="button">Modos</button>
               <button class="shop-tab-btn" data-tab="records" type="button">Récords</button>
               <button class="shop-tab-btn" data-tab="achievements" type="button">Logros</button>
+              <button class="shop-tab-btn" data-tab="puzzles" type="button">🧩 Puzles</button>
             </div>
             <div class="shop-body extras-body" id="extrasBody"></div>
           </div>
@@ -317,6 +319,7 @@
   <script src="js/levels/levels-expansion.js"></script>
   <script src="js/levels/levels-expansion2.js"></script>
   <script src="js/levels/levels-expansion3.js"></script>
+  <script src="js/levels/levels-expansion4.js"></script>
   <script src="js/levels/level-secret.js"></script>
   <script src="js/levels/hub.js"></script>
   <!-- Utilidades y entidades -->
@@ -330,14 +333,18 @@
   <!-- Expansión sectores 6-20 -->
   <script src="js/expansion/hardware.js"></script>
   <script src="js/render/cosmo-brand.js"></script>
+  <script src="js/core/puzzles.js"></script>
   <script src="js/expansion/enemies-expansion.js"></script>
   <script src="js/expansion/bosses-neo.js"></script>
   <script src="js/expansion/archetypes.js"></script>
+  <script src="js/expansion/enemies-neo2.js"></script>
   <script src="js/render/renderer25d.js"></script>
   <script src="js/render/lighting.js"></script>
   <script src="js/render/transitions.js"></script>
   <script src="js/fx/arcade-fx.js"></script>
   <script src="js/core/checkpoints.js"></script>
+  <script src="js/core/spawn-safety.js"></script>
+  <script src="js/core/level-validator.js"></script>
   <!-- Mecánicas compartidas -->
   <script src="js/mechanics/magnet-beam.js"></script>
   <!-- Modos de nivel -->
@@ -368,6 +375,7 @@
   <script src="js/ui/help-overlay.js"></script>
   <script src="js/ui/settings-overlay.js"></script>
   <script src="js/ui/extras-overlay.js"></script>
+  <script src="js/ui/validator-report.js"></script>
   <script src="js/ui/debug.js"></script>
   <script src="js/main.js"></script>
 </body>

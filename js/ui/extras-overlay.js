@@ -4,7 +4,8 @@
    · Modos: Contrarreloj (cualquier sector completado, contra tu fantasma), Reto Diario
      (sector + modificador del día) y Maratón de Jefes (actos finales de los sectores con jefe).
    · Récords: rango, mejor tiempo, veces completado y hardware de cada sector.
-   · Logros: los obtenidos y los que faltan, con su recompensa. */
+   · Logros: los obtenidos y los que faltan, con su recompensa.
+   · Puzles: galería de Holo-Puzles formados con las piezas de hardware (js/core/puzzles.js). */
 
 function initExtrasOverlay(engine) {
   const $ = (id) => document.getElementById(id);
@@ -15,7 +16,7 @@ function initExtrasOverlay(engine) {
   if (!overlay || !body) return null;
   let tab = "modes";
 
-  const TITLES = { modes: "⏱ Modos Extra", records: "📊 Récords", achievements: "🏆 Logros" };
+  const TITLES = { modes: "⏱ Modos Extra", records: "📊 Récords", achievements: "🏆 Logros", puzzles: "🧩 Holo-Puzles" };
 
   function card(cls, html, btnText, btnCls, disabled, onClick) {
     const c = document.createElement("div");
@@ -129,6 +130,38 @@ function initExtrasOverlay(engine) {
     }
   }
 
+  /* Galería de Holo-Puzles: cada pieza de hardware de S06-S20 rellena un hueco */
+  function renderPuzzles() {
+    const save = engine.saveData;
+    Puzzles.claimRewards(engine); // guardados antiguos: cobra los puzles ya completos
+    const done = Puzzles.completedCount(save);
+    const head = document.createElement("div");
+    head.className = "extras-section";
+    head.innerHTML = `<b>${done} / ${PUZZLES.length} puzles completos · ${countHardware(save)} / ${totalHardware()} piezas</b><small>Las piezas de hardware (microchip, stick y memoria) que encuentras escondidas en los sectores S06-S20 son piezas de puzle. Cada sector rellena una fila: completa las 9 piezas para revelar la ilustración y cobrar su recompensa.</small>`;
+    body.appendChild(head);
+    for (const pz of PUZZLES) {
+      const have = Puzzles.count(save, pz);
+      const complete = have >= Puzzles.total();
+      const claimed = (save.puzzleRewards || []).includes(pz.id);
+      const c = document.createElement("div");
+      c.className = `shop-card puzzle-card${complete ? " done" : ""}`;
+      c.style.setProperty("--pz", pz.color);
+      const cv = document.createElement("canvas");
+      cv.className = "puzzle-board";
+      cv.width = cv.height = 300;
+      cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", `${pz.name}: ${have} de ${Puzzles.total()} piezas`);
+      Puzzles.drawBoard(cv.getContext("2d"), pz, save, 300);
+      const info = document.createElement("div");
+      const tags = pz.sectors.map((id) => `S${String(id).padStart(2, "0")}`).join(" · ");
+      info.innerHTML = `<div class="shop-card-title"><span>${complete ? "🎨" : "🧩"} ${pz.name} <em class="pz-kana">${pz.kana}</em></span><span class="shop-card-level">${have} / ${Puzzles.total()}</span></div>
+        <p class="shop-card-desc">Piezas en <b>${tags}</b> · Recompensa: <b>◈ ${pz.reward}</b>${claimed ? " ✓ cobrada" : ""}</p>`;
+      c.appendChild(cv);
+      c.appendChild(info);
+      body.appendChild(c);
+    }
+  }
+
   function render() {
     body.innerHTML = "";
     body.scrollTop = 0;
@@ -136,6 +169,7 @@ function initExtrasOverlay(engine) {
     if (tabs) for (const b of tabs.children) b.classList.toggle("active", b.dataset.tab === tab);
     if (tab === "modes") renderModes();
     else if (tab === "records") renderRecords();
+    else if (tab === "puzzles") renderPuzzles();
     else renderAchievements();
   }
 
@@ -169,6 +203,7 @@ function initExtrasOverlay(engine) {
   };
   bind("btnOpenExtras", "modes");
   bind("btnOpenAchievements", "achievements");
+  bind("btnOpenPuzzles", "puzzles");
   const close = $("btnCloseExtras");
   if (close) close.addEventListener("click", () => api.close());
   window.addEventListener("keydown", (e) => {

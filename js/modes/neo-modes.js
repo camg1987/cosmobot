@@ -797,7 +797,13 @@ class CompositeMode extends LevelModeBase {
     const cfg = this.cfg.boss;
     const p = e.player;
     const a = cfg.arena;
-    if (!this.boss && !this.bossDone && p.x + p.w / 2 > a.x && p.y + p.h < a.y + a.h + 10) {
+    // Dentro de la arena: ya sobre su suelo y fuera del hueco de entrada, o bien por encima
+    // del hueco (la corriente ascendente de la entrada sube a CosmoBot 80+ px sobre el suelo).
+    // Así el sello nunca aparece encima de CosmoBot mientras aún está subiendo.
+    const feet = p.y + p.h;
+    const sealRight = cfg.seal ? cfg.seal.x + cfg.seal.w : a.x;
+    const inArena = p.x + p.w / 2 > a.x && feet < a.y + a.h + 10 && (p.x >= sealRight || feet < a.y + a.h - 30);
+    if (!this.boss && !this.bossDone && inArena) {
       this.boss = new OverlordGlitch(cfg);
       e.enemies.push(this.boss);
       // Sella la entrada de la arena

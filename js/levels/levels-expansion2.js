@@ -279,7 +279,7 @@
     [6720, 8320, 9900].forEach((hx) => P.push({ x: hx - 70, y: 455, w: 140, h: 18, kind: "floating", noRespawn: true }));
 
     // ---- Enemigos ----
-    E.push({ type: "crawler-01", x: 150, y: 540, minX: 40, maxX: 280, speed: 70 });
+    E.push({ type: "crawler-01", x: 420, y: 540, minX: 330, maxX: 520, speed: 70 }); // lejos de la aparición (validador)
     E.push({ type: "glitch-mimic", x: 560, y: 540, disguise: "bit" });
     E.push({ type: "hover-eye", x: 900, y: 360, ampY: 30, speed: 2.2, phase: 0, dim: "hd" });
     E.push({ type: "crawler-01", x: 1500, y: 540, minX: 1320, maxX: 1760, speed: 90, dim: "retro" });
@@ -389,13 +389,17 @@
     P.push(S(8760, 0, 40, 2400, { noVolume: true }));
     P.push(S(7400, G, 1360, 100));
     const lx = [7800, 8150, 8450, 8150, 7800, 7450];
-    for (let k = 1; k <= 16; k++) {
+    for (let k = 1; k <= 15; k++) {
       const y = G - 95 * k;
       const xk = lx[k % 6];
       if (k % 3 === 1 && k > 1) P.push({ x: xk, y, w: 220, h: 22, kind: "beat", color: k % 2 ? "red" : "blue", customDraw: true, noRespawn: true });
       else P.push(S(xk, y, 240, 24));
     }
-    P.push(S(7420, 720, 170, 24)); // último peldaño, bajo la entrada de la arena
+    // Remate del fuste. Antes el peldaño 16 (y 780) quedaba a sólo 100 px bajo el suelo de la arena
+    // (cara inferior y 680) y el de entrada (y 720) exigía subir 60 px sin sitio para la cabeza.
+    // Ahora: rellano en y 850 (170 px libres) y una corriente ascendente en el hueco de entrada
+    // (x 7400-7600, sin nada encima) que sube a CosmoBot por encima del suelo de la arena.
+    P.push(S(7760, 850, 240, 24));
     // Arena del Overlord
     P.push(S(7600, 640, 1160, 40));
     P.push(S(7400, 40, 1360, 40));
@@ -404,7 +408,7 @@
     P.push(S(8000, 300, 200, 20, { kind: "floating" }));
 
     // ---- Enemigos ----
-    E.push({ type: "crawler-01", x: 250, y: G, minX: 60, maxX: 480, speed: 80 });
+    E.push({ type: "crawler-01", x: 380, y: G, minX: 270, maxX: 480, speed: 80 }); // lejos de la aparición (validador)
     E.push({ type: "glitch-mimic", x: 1300, y: G, disguise: "bit" });
     E.push({ type: "hover-eye", x: 1800, y: 2100, ampY: 26, speed: 2.3, phase: 0 });
     E.push({ type: "kamikaze-circuit", x: 2300, y: G, minX: 2120, maxX: 2580 });
@@ -469,7 +473,10 @@
         { x: 5800, y: 2150, w: 14, h: 150, cycle: 1.6, offset: 0 },
         { x: 7000, y: 2150, w: 14, h: 150, cycle: 1.5, offset: 0.7 }
       ],
-      airStreams: [{ x: 7990, y: 1350, w: 90, h: 480, liftSpeed: 430 }],
+      airStreams: [
+        { x: 7990, y: 1350, w: 90, h: 480, liftSpeed: 430 },
+        { x: 7420, y: 640, w: 160, h: 360, liftSpeed: 500 } // entrada a la arena
+      ],
       theme: {
         style: "mirror-cartridge",
         skyTop: "#0B0226",
@@ -492,12 +499,13 @@
         { x: 260, y: 2130, title: "LA TORRE DEL CARTUCHO", text: "Ritmo → gravedad → 8-bits: cada zona cambia tu habilidad (E)" },
         { x: 2900, y: 2080, title: "ARCOS MAGNÉTICOS", text: "Te pegan al techo: cruza los fosos por arriba" },
         { x: 4600, y: 2080, title: "PILÓN Y COMPUERTA", text: "Rayo magnético (F / toca el bloque) · lánzalo al Pilón" },
-        { x: 7600, y: 2120, title: "ASCENSO", text: "Sube por el fuste: la corriente de aire te ayuda" }
+        { x: 7600, y: 2120, title: "ASCENSO", text: "Sube por el fuste: la corriente de aire te ayuda" },
+        { x: 7880, y: 780, title: "ENTRADA A LA ARENA", text: "Salta a la corriente de la izquierda: te sube hasta el Overlord" }
       ],
       hardware: [
         { type: "chip", x: 1290, y: 1950 },
         { type: "stick", x: 4000, y: 1950 },
-        { type: "memory", x: 8020, y: 1180 }
+        { type: "memory", x: 8020, y: 1125 } // sobre el peldaño (antes quedaba incrustada en él)
       ],
       goal: { x: 8620, y: 640, w: 54, h: 82 }
     };

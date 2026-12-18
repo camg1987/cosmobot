@@ -118,6 +118,11 @@ Object.assign(GameEngine.prototype, {
       `;
       if (this.hardwarePieces.length) {
         gridEl.innerHTML += `<div class="summary-stat">Hardware del Sector<strong>${hwGot} / ${this.hardwarePieces.length} (Total: ${countHardware(save)}/${totalHardware()})</strong></div>`;
+        const pz = Puzzles.forLevel(level.id);
+        if (pz) {
+          const have = Puzzles.count(save, pz);
+          gridEl.innerHTML += `<div class="summary-stat">🧩 Holo-Puzle «${pz.name}»<strong>${have} / ${Puzzles.total()}${have >= Puzzles.total() ? " · ¡COMPLETO!" : ""}</strong></div>`;
+        }
       }
     }
 

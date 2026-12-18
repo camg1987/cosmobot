@@ -223,6 +223,8 @@ class GameEngine {
       en.platforms = this.platforms;
       if (en.attach) en.attach(this);
     }
+    // Ningún enemigo nace dentro de un bloque sólido; las patrullas no salen de su superficie
+    SpawnSafety.apply(this);
     this.projectiles = [];
     this.enemyProjectiles = [];
     this.superBeams = [];
@@ -1191,6 +1193,8 @@ class GameEngine {
     this.addFloatText(cx, cy - 20, `¡${info.name.toUpperCase()}!`, info.color);
     Haptics.play("hardware");
     SaveManager.save(this.saveData);
+    // Cada pieza es también una pieza de Holo-Puzle (js/core/puzzles.js)
+    Puzzles.onPieceCollected(this, this.level.id, hw.type, cx, cy);
     HardwareRewards.check(this);
     Achievements.check(this);
   }

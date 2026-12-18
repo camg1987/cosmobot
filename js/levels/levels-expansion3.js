@@ -183,14 +183,14 @@
     P.push(S(10600, F, 400, 140), S(10600, 0, 400, C), S(11000, 0, 40, 700));
 
     // ---- Enemigos del acto 1 ----
-    E.push({ type: "crawler-01", x: 300, y: F, minX: 60, maxX: 380, speed: 75 });
+    E.push({ type: "crawler-01", x: 330, y: F, minX: 270, maxX: 390, speed: 75 }); // lejos de la aparición (validador)
     E.push({ type: "hover-eye", x: 900, y: 300, ampY: 40, speed: 2.2, phase: 0 });
     E.push({ type: "prism-turret", x: 1250, y: C, mount: "ceiling", facing: -1, offset: 0.6 });
-    E.push({ type: "crawler-01", x: 1800, y: F, minX: 1610, maxX: 1980, speed: 85 });
+    E.push({ type: "crawler-01", x: 1910, y: F, minX: 1900, maxX: 2000, speed: 85 }); // sobre el suelo (antes nacía encima del foso)
     E.push({ type: "glitch-mimic", x: 2150, y: F, disguise: "bit" });
-    E.push({ type: "kamikaze-circuit", x: 2600, y: F, minX: 2410, maxX: 2790 });
+    E.push({ type: "kamikaze-circuit", x: 2720, y: F, minX: 2700, maxX: 2800 }); // sobre el suelo (antes nacía encima del foso)
     E.push({ type: "hover-eye", x: 3000, y: 260, ampY: 50, speed: 2.5, phase: 1.3 });
-    E.push({ type: "prism-turret", x: 3380, y: F, mount: "floor", facing: -1, offset: 1.1 });
+    E.push({ type: "prism-turret", x: 3380, y: C, mount: "ceiling", facing: -1, offset: 1.1 }); // en el techo (bajo ella hay foso)
     E.push({ type: "crawler-01", x: 3900, y: F, minX: 3610, maxX: 3990, speed: 90 });
     E.push({ type: "pylon-battery", x: 4600, y: F, mount: "floor", gateId: 4 });
     E.push({ type: "hover-eye", x: 4400, y: 300, ampY: 36, speed: 2.4, phase: 2 });
@@ -309,7 +309,7 @@
     E.push({ type: "kamikaze-circuit", x: 5300, y: G, minX: 5020, maxX: 5480 });
     E.push({ type: "prism-turret", x: 5900, y: 140, mount: "ceiling", facing: -1, offset: 1.4 });
     for (let i = 0; i < 7; i++) {
-      const ex = 7300 + i * 760;
+      const ex = 7300 + i * 760 + (i === 6 ? 100 : 0); // el último, sobre el vagón 11900-12160 (antes nacía en un hueco)
       if (i % 2 === 0) E.push({ type: "crawler-01", x: ex, y: 520, minX: ex - 60, maxX: ex + 140, speed: 80 });
       else E.push({ type: "hover-eye", x: ex, y: 380, ampY: 26, speed: 2.5, phase: i });
     }
@@ -429,14 +429,16 @@
     P.push(S(A + 1400, 0, 40, 2400, { noVolume: true }));
     P.push(S(A, G, 1400, 100));
     const lx = [A + 400, A + 750, A + 1050, A + 750, A + 400, A + 60];
-    for (let k = 1; k <= 16; k++) {
+    for (let k = 1; k <= 15; k++) {
       const y = G - 95 * k;
       const xk = lx[k % 6];
       if (k % 3 === 2) P.push({ x: xk, y, w: 220, h: 22, kind: "beat", color: k % 2 ? "red" : "blue", customDraw: true, noRespawn: true });
       else if (k % 4 === 0) P.push(S(xk, y, 200, 22, { kind: "moving", moveAxis: "x", range: 90, speed: 60, noRespawn: true }));
       else P.push(S(xk, y, 240, 24));
     }
-    P.push(S(A + 20, 720, 170, 24));
+    // Remate del fuste (mismo arreglo que S15): rellano con 170 px libres bajo la arena y
+    // corriente ascendente en el hueco de entrada (A … A+200) en lugar del peldaño encajonado.
+    P.push(S(A + 360, 850, 240, 24));
     // Arena
     P.push(S(A + 200, 640, 1200, 40));
     P.push(S(A, 40, 1400, 40));
@@ -513,7 +515,10 @@
         { x: 1400, y: 2150, w: 14, h: 150, cycle: 1.6, offset: 0 },
         { x: 2500, y: 2150, w: 14, h: 150, cycle: 1.4, offset: 0.6 }
       ],
-      airStreams: [{ x: A + 680, y: 1350, w: 90, h: 480, liftSpeed: 430 }],
+      airStreams: [
+        { x: A + 680, y: 1350, w: 90, h: 480, liftSpeed: 430 },
+        { x: A + 20, y: 640, w: 160, h: 360, liftSpeed: 500 } // entrada a la arena
+      ],
       theme: {
         style: "mirror-cartridge",
         skyTop: "#020014",

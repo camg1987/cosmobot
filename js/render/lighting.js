@@ -101,6 +101,8 @@ const ENEMY_LIGHTS = {
   "pylon-battery": { color: "#FACC15", r: 170, i: 0.85 },
   "prism-turret": { color: "#F472B6", r: 120, i: 0.7 },
   "glitch-mimic": { color: "#E879F9", r: 90, i: 0.6 },
+  "spark-hopper": { color: "#5EEAD4", r: 110, i: 0.75 },
+  "bomb-kite": { color: "#F472B6", r: 120, i: 0.7 },
   "hover-eye": { color: "#FB923C", r: 90, i: 0.55 },
   "turret-x": { color: "#F87171", r: 90, i: 0.5 },
   "static-drone": { color: "#FB923C", r: 100, i: 0.7 },

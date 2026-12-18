@@ -37,8 +37,15 @@ y la pausa con los eventos `pause` / `resume`; ambos ya están conectados.
 ## Pruebas
 
 - `index.html?debug=1` — panel de depuración, hitboxes (F2), modo dios (F3), +bits (F4),
-  completar sector (F6), siguiente (F7), desbloquear todo (F8), todo el hardware (F9).
-- `index.html?autotest=1` — recorre el Hub, los 21 sectores, los paneles y los modos extra
+  completar sector (F6), siguiente (F7), desbloquear todo (F8), todo el hardware (F9),
+  validar el sector actual (F10: superficies alcanzables en verde, inalcanzables en rojo,
+  trampas en naranja).
+- `index.html?validate=1` — validador de niveles (`js/core/level-validator.js`): revisa los datos
+  de todos los sectores (campos, tipos, compuertas, piezas, enemigos sin suelo o junto a la
+  aparición…) y, en los de física clásica, simula miles de saltos con la física base de CosmoBot
+  para demostrar que la meta, las Holo-Banderas y las piezas de hardware se alcanzan. Informe en
+  pantalla, líneas `VALIDATE …` en la consola y `<body data-validate="done:E errors W warnings">`.
+- `index.html?autotest=1` — recorre el Hub, los 31 sectores, los paneles y los modos extra
   simulando entradas, sin tocar la partida guardada. El resultado sale en la consola
   (`AUTOTEST done:0 errors`) y en `<body data-selftest>`.
 - `index.html?debug=1&scene=pause:0` — abre una pantalla concreta (`settings:access`,

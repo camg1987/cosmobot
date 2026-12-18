@@ -76,6 +76,8 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
       wrapper.style.width = "";
       wrapper.style.height = "";
     }
+    // Ancho real del lienzo: el botón ⚙ Menú escala su texto con él (css · .mobile-menu-btn)
+    wrapper.style.setProperty("--canvas-w", `${Math.round(wrapper.getBoundingClientRect().width) || CANVAS_WIDTH}px`);
   }
 
   window.addEventListener("resize", syncResponsiveViewport);
