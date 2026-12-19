@@ -88,7 +88,10 @@ const ACHIEVEMENTS = [
   { id: "orbital_wing", icon: "🛰", name: "Ala Orbital", desc: "Completa los sectores S01–S10.", check: (s) => campaignRangeDone(s, 0, 9) },
   { id: "neotokyo", icon: "🌸", name: "Ronin de Neón", desc: "Completa los sectores S11–S15. Recompensa: skin Sakura Neón.", check: (s) => campaignRangeDone(s, 10, 14) },
   { id: "singularity_wing", icon: "🌀", name: "Más allá del Horizonte", desc: "Completa los sectores S21–S30.", check: (s) => campaignRangeDone(s, 20, 29) },
-  { id: "campaign", icon: "🏁", name: "Hyper Circuit", desc: "Completa todos los sectores de la campaña (S01–S30).", check: (s) => campaignRangeDone(s, 0, CAMPAIGN_LENGTH() - 1) },
+  { id: "eclipse_wing", icon: "🌘", name: "Tras el Eclipse", desc: "Completa los sectores S31–S40.", check: (s) => campaignRangeDone(s, 30, 39) },
+  { id: "genesis_wing", icon: "🌌", name: "Génesis", desc: "Completa los sectores S41–S50.", check: (s) => campaignRangeDone(s, 40, 49) },
+  { id: "springs", icon: "🦘", name: "Resorte Humano", desc: "Completa la Forja de Resortes (S32) sin recibir ningún impacto.", check: (s, c) => c && c.event === "clear" && c.level && c.level.id === 32 && c.run.hits === 0 },
+  { id: "campaign", icon: "🏁", name: "Hyper Circuit", desc: "Completa los 50 sectores de la campaña (S01–S50).", check: (s) => campaignRangeDone(s, 0, CAMPAIGN_LENGTH() - 1) },
   { id: "untouchable", icon: "🛡", name: "Intocable", desc: "Completa un sector sin recibir ningún impacto. Recompensa: skin Aurora Polar.", check: (s, c) => c && c.event === "clear" && c.run.hits === 0 },
   { id: "rank_s", icon: "⭐", name: "Rango S", desc: "Consigue el rango S en un sector.", check: (s) => Records.countRank(s, "S") >= 1 },
   { id: "rank_s5", icon: "🌟", name: "Perfeccionista", desc: "Consigue el rango S en 5 sectores.", check: (s) => Records.countRank(s, "S") >= 5 },
@@ -102,7 +105,8 @@ const ACHIEVEMENTS = [
   { id: "scavenger", icon: "🔍", name: "Buscador", desc: "Reúne 15 piezas de hardware.", check: (s) => countHardware(s) >= 15 },
   { id: "collector", icon: "🧩", name: "Chatarrero", desc: "Reúne todas las piezas de hardware. Recompensa: skin Glitch Violeta.", check: (s) => countHardware(s) >= totalHardware() },
   { id: "puzzle_first", icon: "🧩", name: "Primer Puzle", desc: "Completa un Holo-Puzle (las 9 piezas de sus 3 sectores).", check: (s) => Puzzles.completedCount(s) >= 1 },
-  { id: "puzzle_all", icon: "🎨", name: "Galería Completa", desc: "Completa los 5 Holo-Puzles.", check: (s) => Puzzles.completedCount(s) >= PUZZLES.length },
+  { id: "puzzle_half", icon: "🖼", name: "Media Galería", desc: "Completa 8 Holo-Puzles.", check: (s) => Puzzles.completedCount(s) >= 8 },
+  { id: "puzzle_all", icon: "🎨", name: "Galería Completa", desc: "Completa los 15 Holo-Puzles (S06-S50) y revela el Gran Mural.", check: (s) => Puzzles.completedCount(s) >= PUZZLES.length },
   { id: "giga", icon: "巨", name: "Kaiju", desc: "Activa la Giga-Transformación.", check: (s) => s.stats.giga >= 1 },
   { id: "daily", icon: "📅", name: "Rutina Diaria", desc: "Completa un Reto Diario.", check: (s) => Boolean(s.daily.last) },
   { id: "daily_streak", icon: "🔥", name: "Constancia", desc: "Completa el Reto Diario 3 días seguidos.", check: (s) => s.daily.streak >= 3 },
@@ -165,6 +169,20 @@ const HARDWARE_MILESTONES = [
   { count: 36, label: "+◈ 600 y 2 Escudos de Plasma", grant: (s) => {
     s.dataBits += 600;
     s.consumables.shield = Math.min(CONSUMABLES.shield.max, (s.consumables.shield || 0) + 2);
+  } },
+  // Hitos de las alas Eclipse y Génesis (S31-S50 añaden 60 piezas)
+  { count: 60, label: "+◈ 900 y 2 Células Súper", grant: (s) => {
+    s.dataBits += 900;
+    s.consumables.supercell = Math.min(CONSUMABLES.supercell.max, (s.consumables.supercell || 0) + 2);
+  } },
+  { count: 90, label: "+◈ 1200 y 2 Escudos de Plasma", grant: (s) => {
+    s.dataBits += 1200;
+    s.consumables.shield = Math.min(CONSUMABLES.shield.max, (s.consumables.shield || 0) + 2);
+  } },
+  { count: 120, label: "+◈ 2000, 3 Células Súper y 3 Escudos de Plasma", grant: (s) => {
+    s.dataBits += 2000;
+    s.consumables.supercell = Math.min(CONSUMABLES.supercell.max, (s.consumables.supercell || 0) + 3);
+    s.consumables.shield = Math.min(CONSUMABLES.shield.max, (s.consumables.shield || 0) + 3);
   } }
 ];
 

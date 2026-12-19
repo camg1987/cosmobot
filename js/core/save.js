@@ -306,7 +306,7 @@ const SaveManager = {
       base.hardwareRewards = Array.from(new Set(parsed.hardwareRewards.map(Number).filter((n) => Number.isFinite(n))));
     }
     if (Array.isArray(parsed.puzzleRewards)) {
-      const known = typeof PUZZLES !== "undefined" ? PUZZLES.map((p) => p.id) : null;
+      const known = typeof PUZZLES !== "undefined" ? PUZZLES.map((p) => p.id).concat(PUZZLE_MURAL_ID) : null;
       base.puzzleRewards = Array.from(new Set(parsed.puzzleRewards.filter((id) => typeof id === "string" && (!known || known.includes(id)))));
     }
     if (Array.isArray(parsed.completedLevels)) {

@@ -130,14 +130,14 @@ function initExtrasOverlay(engine) {
     }
   }
 
-  /* Galería de Holo-Puzles: cada pieza de hardware de S06-S20 rellena un hueco */
+  /* Galería de Holo-Puzles: cada pieza de hardware de S06-S50 rellena un hueco */
   function renderPuzzles() {
     const save = engine.saveData;
     Puzzles.claimRewards(engine); // guardados antiguos: cobra los puzles ya completos
     const done = Puzzles.completedCount(save);
     const head = document.createElement("div");
     head.className = "extras-section";
-    head.innerHTML = `<b>${done} / ${PUZZLES.length} puzles completos · ${countHardware(save)} / ${totalHardware()} piezas</b><small>Las piezas de hardware (microchip, stick y memoria) que encuentras escondidas en los sectores S06-S20 son piezas de puzle. Cada sector rellena una fila: completa las 9 piezas para revelar la ilustración y cobrar su recompensa.</small>`;
+    head.innerHTML = `<b>${done} / ${PUZZLES.length} puzles completos · ${countHardware(save)} / ${totalHardware()} piezas</b><small>Las piezas de hardware (microchip, stick y memoria) que encuentras escondidas en los sectores S06-S50 son piezas de puzle. Cada sector rellena una fila: completa las 9 piezas para revelar la ilustración y cobrar su recompensa. Completa los ${PUZZLES.length} para cobrar el <b>Gran Mural</b> (◈ ${PUZZLE_MURAL_REWARD})${(save.puzzleRewards || []).includes(PUZZLE_MURAL_ID) ? " ✓" : ""}.</small>`;
     body.appendChild(head);
     for (const pz of PUZZLES) {
       const have = Puzzles.count(save, pz);

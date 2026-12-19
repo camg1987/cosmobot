@@ -45,7 +45,7 @@ y la pausa con los eventos `pause` / `resume`; ambos ya están conectados.
   aparición…) y, en los de física clásica, simula miles de saltos con la física base de CosmoBot
   para demostrar que la meta, las Holo-Banderas y las piezas de hardware se alcanzan. Informe en
   pantalla, líneas `VALIDATE …` en la consola y `<body data-validate="done:E errors W warnings">`.
-- `index.html?autotest=1` — recorre el Hub, los 31 sectores, los paneles y los modos extra
+- `index.html?autotest=1` — recorre el Hub, los 51 sectores, los paneles y los modos extra
   simulando entradas, sin tocar la partida guardada. El resultado sale en la consola
   (`AUTOTEST done:0 errors`) y en `<body data-selftest>`.
 - `index.html?debug=1&scene=pause:0` — abre una pantalla concreta (`settings:access`,

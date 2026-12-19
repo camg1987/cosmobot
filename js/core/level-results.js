@@ -5,6 +5,9 @@
    Si hay un modo extra activo (engine.runMode) su onCompleted añade líneas al resumen y decide
    qué hace el botón principal. */
 
+/* Data-Bits que se cobran la primera vez que se completa el último sector de la campaña */
+const CAMPAIGN_FINALE_BONUS = 2000;
+
 Object.assign(GameEngine.prototype, {
   handleLevelCompleted() {
     this.state = "completed";
@@ -12,6 +15,10 @@ Object.assign(GameEngine.prototype, {
     const save = this.saveData;
     const level = this.level;
     const rm = this.runMode;
+    // Final de la campaña: el último sector (S50) cierra el Hyper Circuit (bonus sólo la 1.ª vez)
+    const finale = !level.secret && !rm && this.currentLevelIndex === CAMPAIGN_LENGTH() - 1;
+    const firstFinale = finale && !Progression.isCompleted(save, this.currentLevelIndex);
+    if (firstFinale) save.dataBits += CAMPAIGN_FINALE_BONUS;
     // Progresión lineal: completar el Sector N abre el portal del N+1 en el Hub
     const newlyUnlocked = Progression.markCompleted(save, this.currentLevelIndex);
     this.sound.setHoverActive(false);
@@ -77,7 +84,7 @@ Object.assign(GameEngine.prototype, {
       if (rm) tags.push(rm.label);
       if (save.criticalCoreMode) tags.push("NÚCLEO CRÍTICO (×2)");
       if (save.settings.assist) tags.push("MODO ASISTIDO");
-      kickerEl.textContent = `SECTOR COMPLETADO${tags.length ? " · " + tags.join(" · ") : ""}`;
+      kickerEl.textContent = `${finale ? "🏁 HYPER CIRCUIT COMPLETADO" : "SECTOR COMPLETADO"}${tags.length ? " · " + tags.join(" · ") : ""}`;
     }
     if (titleEl) {
       titleEl.textContent = level.secret ? level.name : `Nivel ${level.id}: ${level.shortName}`;
@@ -89,6 +96,12 @@ Object.assign(GameEngine.prototype, {
     }
     if (bannerEl) {
       const lines = [];
+      if (firstFinale) {
+        lines.push(`🏁 ¡HAS CERRADO EL HYPER CIRCUIT! Los ${CAMPAIGN_LENGTH()} sectores de la campaña están completos.`);
+        lines.push(`◈ Bonus de Génesis: +◈ ${CAMPAIGN_FINALE_BONUS} · ¿Te atreves con el Sector Ω y el rango S en todos?`);
+      } else if (finale) {
+        lines.push("🏁 Último circuito recorrido de nuevo: ¡a por el rango S!");
+      }
       if (sub && sub.newTime) lines.push(`⏱ ¡NUEVO RÉCORD! ${formatTime(run.time)} (antes ${formatTime(sub.prevTime)})`);
       if (sub && sub.newRank) lines.push(`⭐ ¡MEJOR RANGO! ${sub.prevRank} → ${evalRes.rank}`);
       if (newlyUnlocked >= 0) {

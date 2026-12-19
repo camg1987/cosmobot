@@ -678,7 +678,9 @@ const ENEMY_FACTORIES = {
   "pylon-battery": (cfg) => new PylonBattery(cfg),
   "glitch-mimic": (cfg) => new GlitchMimic(cfg),
   "spark-hopper": (cfg) => new SparkHopper(cfg),
-  "bomb-kite": (cfg) => new BombKite(cfg)
+  "bomb-kite": (cfg) => new BombKite(cfg),
+  "shield-beetle": (cfg) => new ShieldBeetle(cfg),
+  "nova-orb": (cfg) => new NovaOrb(cfg)
 };
 
 function createEnemyFromConfig(cfg) {

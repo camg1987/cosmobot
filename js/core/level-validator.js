@@ -39,7 +39,7 @@ const LevelValidator = (() => {
   const SIM_MODES = { classic: true, shibuya: true };
   const KNOWN_KINDS = ["solid", "floating", "fragile", "moving", "neon", "gate", "beat", "wagon", "pushblock", "bouncy", "ice", "cargo"];
   const KNOWN_HAZARDS = ["plasma-spikes"];
-  const GROUND_ENEMIES = { "crawler-01": true, "kamikaze-circuit": true, "spark-hopper": true, "prism-turret": true, "pylon-battery": true };
+  const GROUND_ENEMIES = { "crawler-01": true, "kamikaze-circuit": true, "spark-hopper": true, "shield-beetle": true, "prism-turret": true, "pylon-battery": true };
 
   const finite = (v) => typeof v === "number" && Number.isFinite(v);
   const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -55,6 +55,8 @@ const LevelValidator = (() => {
     const warn = (m) => R.warnings.push(m);
     const W = level.worldWidth;
     const H = level.worldHeight || CANVAS_HEIGHT;
+    // Torre: mundo mucho más alto que ancho (S05, S24, S29, S34...). Se recorre de abajo arriba.
+    const vertical = H > CANVAS_HEIGHT * 2 && H > (W || 0) && !level.mode;
 
     for (const f of ["id", "name", "worldWidth", "pitY", "spawn", "goal", "platforms", "theme"]) {
       if (level[f] == null) err(`falta el campo obligatorio "${f}"`);
@@ -105,7 +107,8 @@ const LevelValidator = (() => {
       if (![g.x, g.y, g.w, g.h].every(finite)) err("meta con coordenadas no numéricas");
       else {
         if (finite(W) && (g.x < 0 || g.x + g.w > W + 40)) err(`la meta (x ${g.x}) está fuera del mundo (ancho ${W})`);
-        if (level.id !== "hub" && finite(W) && g.x < W * 0.5 && !level.composite) warn(`la meta (x ${g.x}) está en la primera mitad del mundo`);
+        if (level.id !== "hub" && finite(W) && g.x < W * 0.5 && !level.composite && !vertical) warn(`la meta (x ${g.x}) está en la primera mitad del mundo`);
+        if (vertical && g.y > H * 0.5) warn(`la meta (y ${g.y}) está en la mitad inferior de una torre`);
       }
     }
     if (finite(W) && maxRight > W + 60 && level.id !== "hub") warn(`hay plataformas hasta x ${maxRight}, más allá de worldWidth ${W}`);
@@ -165,10 +168,17 @@ const LevelValidator = (() => {
       }
     }
 
-    // Holo-Banderas
+    // Holo-Banderas (en las torres el recorrido va de abajo arriba: se ordenan por altura)
     let lastX = -Infinity;
+    let lastY = Infinity;
     for (const cp of level.checkpoints || []) {
       if (!finite(cp.x) || !finite(cp.y)) err("Holo-Bandera con coordenadas no numéricas");
+      if (vertical) {
+        if (cp.y >= lastY) warn(`Holo-Bandera en y ${cp.y} fuera de orden (torre)`);
+        lastY = cp.y;
+        if (g && cp.y <= g.y) warn(`Holo-Bandera en y ${cp.y} por encima de la meta`);
+        continue;
+      }
       if (cp.x <= lastX) warn(`Holo-Bandera en x ${cp.x} fuera de orden`);
       lastX = cp.x;
       if (g && cp.x >= g.x) warn(`Holo-Bandera en x ${cp.x} después de la meta`);

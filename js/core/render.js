@@ -556,8 +556,47 @@ function drawPlatforms(ctx, level, platforms, cameraX, time = 0, cameraY = null)
         ctx.fillStyle = "rgba(148, 163, 184, 0.28)";
       }
     }
+    // Trampolín de plasma (plataforma con `bounce` en los niveles clásicos): muelles y chevrones
+    if (plat.spring) drawSpringPad(ctx, drawX, drawY, plat.w, plat.h, time + plat.x * 0.01);
     ctx.restore();
   }
+}
+
+/* Trampolín de plasma (sectores 31-50): rebota a CosmoBot al aterrizar (la física es la de `bounce`) */
+function drawSpringPad(ctx, x, y, w, h, time) {
+  const pulse = 0.55 + Math.sin(time * 6) * 0.45;
+  ctx.save();
+  ctx.fillStyle = "#701A75";
+  drawRoundedRect(ctx, x, y, w, h, 6);
+  ctx.fill();
+  ctx.strokeStyle = "#F0ABFC";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  // Muelles en zigzag
+  ctx.strokeStyle = "rgba(244, 171, 252, 0.8)";
+  ctx.lineWidth = 2;
+  for (let sx = x + 18; sx < x + w - 10; sx += 34) {
+    ctx.beginPath();
+    ctx.moveTo(sx - 6, y + h - 3);
+    for (let k = 1; k <= 4; k++) ctx.lineTo(sx + (k % 2 ? 6 : -6), y + h - 3 - k * ((h - 8) / 4));
+    ctx.stroke();
+  }
+  // Superficie luminosa y chevrones hacia arriba
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = `rgba(232, 121, 249, ${0.45 + pulse * 0.45})`;
+  ctx.fillRect(x + 4, y + 1, w - 8, 4);
+  ctx.strokeStyle = `rgba(253, 224, 71, ${0.35 + pulse * 0.55})`;
+  ctx.lineWidth = 2.5;
+  const cx = x + w / 2;
+  for (let i = 0; i < 2; i++) {
+    const cy = y - 12 - i * 10 - pulse * 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, cy + 6);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + 10, cy + 6);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /* Corrientes de aire ascendentes (Nivel 5: Torre de Comunicaciones) */

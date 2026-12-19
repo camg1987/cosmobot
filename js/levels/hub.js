@@ -4,16 +4,20 @@
    · Ala 1 (suelo): portales S01-S10.
    · Ala 2 "Neo-Tokio" (pasarela elevada, y = 300): portales S11-S20. Se sube con el ascensor
      de luz (plataforma móvil vertical) o por la escalera de plataformas flotantes.
-   · Ala 3 "Horizonte" (continúa la pasarela, x ≥ 6900): portales S21-S30 y, al final, el Sector Ω. */
+   · Ala 3 "Horizonte" (continúa la pasarela, x ≥ 6900): portales S21-S30.
+   · Ala 4 "Eclipse" (x ≥ 10100): portales S31-S40.
+   · Ala 5 "Génesis" (x ≥ 13200): portales S41-S50 y, al final de la pasarela, el Sector Ω. */
 
 const HUB_WING2 = { x: 3480, deckY: 300, elevatorX: 3460 };
 const HUB_WING3 = { x: 6900, portalX: 7020 };
+const HUB_WING4 = { x: 10100, portalX: 10220 };
+const HUB_WING5 = { x: 13200, portalX: 13320 };
 /* Plataforma de aterrizaje de la CosmoPad (entre el ala 1 y el ascensor) */
 const HUB_PAD = { x: 3196, y: 508, w: 228 };
 
 const HUB_LEVEL = (function () {
   const portals = [];
-  const W = 10400;
+  const W = 16900;
   const platforms = [
     { x: 0, y: 540, w: W, h: 90, kind: "solid" },
     { x: -40, y: 0, w: 40, h: 630, kind: "solid", noVolume: true },
@@ -40,12 +44,19 @@ const HUB_LEVEL = (function () {
     portals.push({ level: 10 + i, x: 3680 + i * 300, y: HUB_WING2.deckY, w: 124, h: 156, wing: 2 });
   }
   // Ala 3: sigue la misma pasarela tras el ala Neo-Tokio
-  for (let i = 0; i < campaign - 20; i++) {
+  for (let i = 0; i < Math.min(10, campaign - 20); i++) {
     portals.push({ level: 20 + i, x: HUB_WING3.portalX + i * 300, y: HUB_WING2.deckY, w: 124, h: 156, wing: 3 });
+  }
+  // Alas 4 y 5: la pasarela sigue hacia el este
+  for (let i = 0; i < Math.min(10, campaign - 30); i++) {
+    portals.push({ level: 30 + i, x: HUB_WING4.portalX + i * 300, y: HUB_WING2.deckY, w: 124, h: 156, wing: 4 });
+  }
+  for (let i = 0; i < campaign - 40; i++) {
+    portals.push({ level: 40 + i, x: HUB_WING5.portalX + i * 300, y: HUB_WING2.deckY, w: 124, h: 156, wing: 5 });
   }
   // Portal del Sector Ω secreto al final de la pasarela (se abre con piezas de hardware)
   const secretIdx = secretLevelIndex();
-  if (secretIdx >= 0) portals.push({ level: secretIdx, x: W - 500, y: HUB_WING2.deckY, w: 124, h: 156, wing: 3, secret: true });
+  if (secretIdx >= 0) portals.push({ level: secretIdx, x: W - 500, y: HUB_WING2.deckY, w: 124, h: 156, wing: 5, secret: true });
   return {
     id: "hub",
     name: "Hub Orbital · Estación de Enlace",
@@ -77,7 +88,9 @@ const HUB_LEVEL = (function () {
     hints: [
       { x: 150, y: 330, title: "BIENVENIDO, COSMOBOT", text: "Portal abierto + E (táctil: botón ⏎) para entrar · completa cada sector para abrir el siguiente" },
       { x: 3310, y: 250, title: "ALA NEO-TOKIO (S11-S20) · COSMOPAD", text: "Salta sobre la CosmoPad y sube al ascensor de luz →" },
-      { x: HUB_WING3.x + 20, y: 210, title: "ALA HORIZONTE (S21-S30)", text: "Saltachispas y Cometas Bombarderas te esperan · el Sector Ω está al final" }
+      { x: HUB_WING3.x + 20, y: 210, title: "ALA HORIZONTE (S21-S30)", text: "Saltachispas y Cometas Bombarderas te esperan" },
+      { x: HUB_WING4.x + 20, y: 210, title: "ALA ECLIPSE (S31-S40)", text: "Sectores el triple de largos, en tres actos · Escarabajos Escudo y Orbes Nova" },
+      { x: HUB_WING5.x + 20, y: 210, title: "ALA GÉNESIS (S41-S50)", text: "El final del Hyper Circuit · el Sector Ω está al final de la pasarela" }
     ],
     hardware: [],
     goal: { x: -400, y: 540, w: 10, h: 10 }

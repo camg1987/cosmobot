@@ -6,7 +6,7 @@
        1. Si su hitbox inicial se solapa con el interior de un bloque sólido estático, lo recoloca
           sobre la cara superior de ese bloque (platform.y − enemy.h); si es de techo, bajo su cara
           inferior. Repite hasta encontrar hueco libre (bloques apilados).
-       2. Los enemigos terrestres que patrullan (crawler-01, kamikaze-circuit, spark-hopper) ajustan su rango
+       2. Los enemigos terrestres que patrullan (crawler-01, kamikaze-circuit, spark-hopper, shield-beetle) ajustan su rango
           minX/maxX a la superficie continua sobre la que están (sin caerse por el borde ni
           meterse dentro de un pilar o una pared contigua).
 
@@ -23,7 +23,7 @@ const SPAWN_SAFETY = {
 };
 
 const SpawnSafety = (() => {
-  const GROUND_PATROL = { "crawler-01": true, "kamikaze-circuit": true, "spark-hopper": true };
+  const GROUND_PATROL = { "crawler-01": true, "kamikaze-circuit": true, "spark-hopper": true, "shield-beetle": true };
   const DYNAMIC_KINDS = { moving: true, fragile: true, beat: true, neon: true };
 
   /* Bloques estáticos que un enemigo no debe atravesar (paredes, pilares, suelos y repisas) */

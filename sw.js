@@ -6,7 +6,7 @@
    con la copia guardada y la actualiza en segundo plano. Al publicar una versión nueva, sube
    CACHE_VERSION para descartar la caché anterior. */
 
-const CACHE_VERSION = "cosmobot-v4";
+const CACHE_VERSION = "cosmobot-v5";
 const PRECACHE = ["./", "./index.html", "./css/styles.css", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
