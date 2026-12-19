@@ -35,7 +35,7 @@ const LEVEL_VALIDATOR = {
 
 const LevelValidator = (() => {
   const C = LEVEL_VALIDATOR;
-  const KNOWN_MODES = ["orbital", "magnet", "beat", "train", "mirror", "hub", "shibuya", "temple", "composite"];
+  const KNOWN_MODES = ["orbital", "magnet", "beat", "train", "mirror", "hub", "credits", "shibuya", "temple", "composite"];
   const SIM_MODES = { classic: true, shibuya: true };
   const KNOWN_KINDS = ["solid", "floating", "fragile", "moving", "neon", "gate", "beat", "wagon", "pushblock", "bouncy", "ice", "cargo"];
   const KNOWN_HAZARDS = ["plasma-spikes"];
@@ -627,6 +627,8 @@ const LevelValidator = (() => {
     });
     if (typeof HUB_LEVEL !== "undefined") {
       const portals = HUB_LEVEL.portals || [];
+      const portalTag = (p) => (p.credits ? "CRÉDITOS" : tagOf(LEVELS[p.level]));
+      if (!portals.some((p) => p.credits)) R.errors.push("el Hub no tiene portal de créditos");
       for (let i = 0; i < LEVELS.length; i++) {
         if (!portals.some((p) => p.level === i)) R.errors.push(`el Hub no tiene portal para ${tagOf(LEVELS[i])} ${LEVELS[i].shortName}`);
       }
@@ -634,9 +636,9 @@ const LevelValidator = (() => {
       for (let k = 1; k < sorted.length; k++) {
         const a = sorted[k - 1];
         const b = sorted[k];
-        if (a.y === b.y && b.x < a.x + a.w + 20) R.errors.push(`portales del Hub solapados (${tagOf(LEVELS[a.level])} y ${tagOf(LEVELS[b.level])})`);
+        if (a.y === b.y && b.x < a.x + a.w + 20) R.errors.push(`portales del Hub solapados (${portalTag(a)} y ${portalTag(b)})`);
       }
-      for (const p of portals) if (p.x + p.w > HUB_LEVEL.worldWidth) R.errors.push(`portal de ${tagOf(LEVELS[p.level])} fuera del Hub`);
+      for (const p of portals) if (p.x + p.w > HUB_LEVEL.worldWidth) R.errors.push(`portal de ${portalTag(p)} fuera del Hub`);
     }
     R.infos.push(`${n} sectores de campaña + ${LEVELS.length - n} secreto(s)`);
     R.ok = R.errors.length === 0;

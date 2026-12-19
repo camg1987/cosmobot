@@ -107,6 +107,7 @@ const ACHIEVEMENTS = [
   { id: "puzzle_first", icon: "🧩", name: "Primer Puzle", desc: "Completa un Holo-Puzle (las 9 piezas de sus 3 sectores).", check: (s) => Puzzles.completedCount(s) >= 1 },
   { id: "puzzle_half", icon: "🖼", name: "Media Galería", desc: "Completa 8 Holo-Puzles.", check: (s) => Puzzles.completedCount(s) >= 8 },
   { id: "puzzle_all", icon: "🎨", name: "Galería Completa", desc: "Completa los 15 Holo-Puzles (S06-S50) y revela el Gran Mural.", check: (s) => Puzzles.completedCount(s) >= PUZZLES.length },
+  { id: "credits", icon: "🎬", name: "Hasta la Próxima", desc: "Recorre los créditos finales hasta el FIN.", check: (s) => (s.stats.credits || 0) >= 1 },
   { id: "giga", icon: "巨", name: "Kaiju", desc: "Activa la Giga-Transformación.", check: (s) => s.stats.giga >= 1 },
   { id: "daily", icon: "📅", name: "Rutina Diaria", desc: "Completa un Reto Diario.", check: (s) => Boolean(s.daily.last) },
   { id: "daily_streak", icon: "🔥", name: "Constancia", desc: "Completa el Reto Diario 3 días seguidos.", check: (s) => s.daily.streak >= 3 },

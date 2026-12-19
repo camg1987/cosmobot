@@ -6,7 +6,8 @@
      de luz (plataforma móvil vertical) o por la escalera de plataformas flotantes.
    · Ala 3 "Horizonte" (continúa la pasarela, x ≥ 6900): portales S21-S30.
    · Ala 4 "Eclipse" (x ≥ 10100): portales S31-S40.
-   · Ala 5 "Génesis" (x ≥ 13200): portales S41-S50 y, al final de la pasarela, el Sector Ω. */
+   · Ala 5 "Génesis" (x ≥ 13200): portales S41-S50 y, al final de la pasarela, el Sector Ω y el
+     portal dorado de los créditos finales (js/levels/credits.js). */
 
 const HUB_WING2 = { x: 3480, deckY: 300, elevatorX: 3460 };
 const HUB_WING3 = { x: 6900, portalX: 7020 };
@@ -17,7 +18,7 @@ const HUB_PAD = { x: 3196, y: 508, w: 228 };
 
 const HUB_LEVEL = (function () {
   const portals = [];
-  const W = 16900;
+  const W = 17350;
   const platforms = [
     { x: 0, y: 540, w: W, h: 90, kind: "solid" },
     { x: -40, y: 0, w: 40, h: 630, kind: "solid", noVolume: true },
@@ -56,7 +57,9 @@ const HUB_LEVEL = (function () {
   }
   // Portal del Sector Ω secreto al final de la pasarela (se abre con piezas de hardware)
   const secretIdx = secretLevelIndex();
-  if (secretIdx >= 0) portals.push({ level: secretIdx, x: W - 500, y: HUB_WING2.deckY, w: 124, h: 156, wing: 5, secret: true });
+  if (secretIdx >= 0) portals.push({ level: secretIdx, x: W - 950, y: HUB_WING2.deckY, w: 124, h: 156, wing: 5, secret: true });
+  // Portal dorado de los créditos finales (se abre al completar la campaña: js/levels/credits.js)
+  portals.push({ level: CREDITS_INDEX, x: W - 470, y: HUB_WING2.deckY, w: 124, h: 156, wing: 5, credits: true });
   return {
     id: "hub",
     name: "Hub Orbital · Estación de Enlace",
@@ -90,7 +93,8 @@ const HUB_LEVEL = (function () {
       { x: 3310, y: 250, title: "ALA NEO-TOKIO (S11-S20) · COSMOPAD", text: "Salta sobre la CosmoPad y sube al ascensor de luz →" },
       { x: HUB_WING3.x + 20, y: 210, title: "ALA HORIZONTE (S21-S30)", text: "Saltachispas y Cometas Bombarderas te esperan" },
       { x: HUB_WING4.x + 20, y: 210, title: "ALA ECLIPSE (S31-S40)", text: "Sectores el triple de largos, en tres actos · Escarabajos Escudo y Orbes Nova" },
-      { x: HUB_WING5.x + 20, y: 210, title: "ALA GÉNESIS (S41-S50)", text: "El final del Hyper Circuit · el Sector Ω está al final de la pasarela" }
+      { x: HUB_WING5.x + 20, y: 210, title: "ALA GÉNESIS (S41-S50)", text: "El final del Hyper Circuit · el Sector Ω está al final de la pasarela" },
+      { x: W - 310, y: 120, title: "🎬 CRÉDITOS FINALES", text: "El portal dorado se abre al completar S50 · vuelve siempre que quieras" }
     ],
     hardware: [],
     goal: { x: -400, y: 540, w: 10, h: 10 }

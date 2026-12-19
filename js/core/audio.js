@@ -128,6 +128,9 @@ class SoundManager {
       this.stepDuration = 0.117; // ~128 BPM — lluvia de neón (escala Yo)
     } else if (this.currentMood === "shinkansen") {
       this.stepDuration = 0.094; // ~160 BPM — tren bala
+    } else if (this.currentMood === "credits") {
+      this.stepDuration = 0.135; // ~111 BPM — balada de créditos
+      this.creditsBar = 3; // la primera vuelta pasa a 0 (Do)
     } else if (this.currentMood === "overlord") {
       this.stepDuration = 0.11;  // ~136 BPM — jefe final
     } else {
@@ -1028,6 +1031,34 @@ class SoundManager {
       if (step % 4 === 0) this.triggerKick(time, 0.38);
       if (step % 8 === 4) this.triggerHiHat(time, 0.08);
       else if (step % 2 === 1) this.triggerHiHat(time, 0.035);
+
+    } else if (this.currentMood === "credits") {
+      // CRÉDITOS FINALES: balada synthpop en Do mayor (I-V-vi-IV, un acorde por vuelta de 32 pasos)
+      if (step === 0) this.creditsBar = ((this.creditsBar || 0) + 1) % 4;
+      const bar = this.creditsBar || 0;
+      const chords = [
+        [130.81, 261.63, 329.63, 392.0, 523.25],  // Do
+        [98.0, 246.94, 293.66, 392.0, 493.88],    // Sol
+        [110.0, 220.0, 261.63, 329.63, 440.0],    // La menor
+        [87.31, 220.0, 261.63, 349.23, 440.0]     // Fa
+      ][bar];
+      if (step % 4 === 0) this.triggerSynthNote(chords[0], time, 0.42, "triangle", 0.34, 700);
+      if (step % 4 === 2) this.triggerSynthNote(chords[0] * 2, time, 0.18, "triangle", 0.16, 900);
+      const arp = [1, 2, 3, 4, 3, 2, 1, 2][step % 8];
+      this.triggerSynthNote(chords[arp] * 2, time, 0.12, "sine", 0.07, 5000);
+      const melodies = [
+        [783.99, 0, 659.25, 0, 783.99, 880.0, 783.99, 0, 659.25, 0, 587.33, 523.25, 587.33, 0, 0, 0],
+        [783.99, 0, 739.99, 0, 783.99, 987.77, 880.0, 0, 783.99, 0, 739.99, 587.33, 659.25, 0, 0, 0],
+        [880.0, 0, 783.99, 0, 659.25, 783.99, 880.0, 0, 1046.5, 0, 987.77, 880.0, 783.99, 0, 659.25, 0],
+        [698.46, 0, 659.25, 0, 698.46, 880.0, 1046.5, 0, 987.77, 0, 880.0, 783.99, 659.25, 0, 587.33, 0]
+      ][bar];
+      if (step % 2 === 0) {
+        const n = melodies[(step / 2) % 16];
+        if (n > 0) this.triggerSynthNote(n, time, 0.3, "square", 0.07, 2600);
+      }
+      if (step % 8 === 0) this.triggerKick(time, 0.3);
+      if (step % 8 === 4) this.triggerHiHat(time, 0.07);
+      else if (step % 2 === 1) this.triggerHiHat(time, 0.025);
 
     } else if (this.currentMood === "gardens") {
       // NIVEL 3: Jardines Sintéticos (Dórico cristalino y melódico en Re)

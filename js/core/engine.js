@@ -205,11 +205,12 @@ class GameEngine {
   loadLevel(index, skipIntro = false, fromCheckpoint = false) {
     const cp = fromCheckpoint && this.levelCheckpoint && this.levelCheckpoint.levelIndex === index ? this.levelCheckpoint : null;
     this.levelCheckpoint = cp;
-    // index = -1 carga el Hub orbital
+    // index = -1 carga el Hub orbital; CREDITS_INDEX (-2), los créditos finales (se tratan como el Hub)
     this.inHub = index < 0;
+    this.inCredits = index === CREDITS_INDEX;
     if (this.inHub) skipIntro = true;
     this.currentLevelIndex = index;
-    this.level = this.inHub ? HUB_LEVEL : LEVELS[index];
+    this.level = this.inCredits ? CREDITS_LEVEL : this.inHub ? HUB_LEVEL : LEVELS[index];
     this.platforms = createPlatformsForLevel(this.level);
     this.player = new CosmoBotPlayer(this.level.spawn, this.getPlayerBuildConfig());
     this.giga.reset(); // cada carga o reinicio de nivel devuelve el uso del Modo Giga

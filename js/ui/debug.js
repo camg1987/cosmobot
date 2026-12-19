@@ -280,6 +280,45 @@ function createAutoTest(engine, dbg) {
     if (f === 0 && !RunModes.bossRush(engine)) log.push("maratón: sin jefes disponibles");
     press("right");
   });
+  step("créditos finales", 420, (f) => {
+    if (f === 0) {
+      engine.loadLevel(CREDITS_INDEX, true);
+      if (!(engine.mode instanceof CreditsMode)) throw new Error("los créditos no cargan su modo");
+    }
+    press("right");
+    if (f % 30 === 5) engine.input.abilityJustPressed = true;
+    if (f % 40 === 0) {
+      engine.input.jumpJustPressed = true;
+      engine.input.jumpHeld = true;
+    }
+    if (f % 40 === 15) engine.input.jumpHeld = false;
+    const ST = CREDITS_STATIONS;
+    const jump = { 60: ST.author, 120: ST.dedication, 180: ST.cast + 600, 240: ST.journey, 300: ST.thanks, 360: ST.fin - 60 };
+    if (jump[f]) {
+      engine.player.x = jump[f];
+      engine.player.y = 400;
+    }
+    if (f === 400 && !engine.mode.finSeen) throw new Error("no se registró el paso por el FIN");
+    if (f === 410) {
+      engine.player.x = ST.portal + 40;
+      engine.player.y = 470;
+    }
+    if (f === 415) engine.input.abilityJustPressed = true;
+  });
+  step("código maestro", 6, (f) => {
+    if (f !== 0) return;
+    MasterKey.persist = () => {};
+    if (MasterKey.matches("nada") || !MasterKey.matches(MASTER_CODE.toLowerCase())) throw new Error("comparación del código maestro");
+    const s = engine.saveData;
+    s.completedLevels = [];
+    s.maxUnlockedLevel = 0;
+    if (Progression.isUnlocked(s, 5) || Credits.isUnlocked(s)) throw new Error("partida de prueba no bloqueada");
+    MasterKey.activate(engine);
+    if (!Progression.isUnlocked(engine.saveData, 5) || !Credits.isUnlocked(engine.saveData) || !Progression.isUnlocked(engine.saveData, secretLevelIndex())) throw new Error("el modo maestro no abre los portales");
+    engine.saveData.completedLevels.push(1, 2, 3);
+    MasterKey.deactivate(engine);
+    if (MasterKey.isActive() || Progression.isUnlocked(engine.saveData, 5) || engine.saveData.completedLevels.length) throw new Error("volver a bloquear no restaura la partida");
+  });
   step("vuelta al menú", 5, (f) => {
     if (f === 0) engine.openMainMenu();
   });
@@ -346,6 +385,10 @@ function openDebugScene(engine, scene) {
       engine.loadLevel(-1, true);
       if (arg) engine.player.x = Number(arg);
       if (arg) engine.player.y = Number(arg) > 3500 ? 200 : 400;
+      break;
+    case "credits":
+      engine.loadLevel(CREDITS_INDEX, true);
+      if (arg) engine.player.x = Number(arg);
       break;
     case "timeattack":
       RunModes.timeAttack(engine, lvl);

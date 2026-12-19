@@ -35,6 +35,7 @@ const Progression = {
   /* ¿Puede entrar CosmoBot en el sector de índice `index`? */
   isUnlocked(save, index) {
     if (index < 0 || index >= LEVELS.length) return false;
+    if (typeof MasterKey !== "undefined" && MasterKey.isActive()) return true; // código maestro (js/core/master-key.js)
     if (LEVELS[index].secret) return typeof HardwareRewards !== "undefined" && HardwareRewards.secretUnlocked(save);
     if (index === 0) return true;
     return index <= (save.maxUnlockedLevel || 0) || this.isCompleted(save, index - 1);

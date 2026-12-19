@@ -99,6 +99,7 @@ Object.assign(GameEngine.prototype, {
       if (firstFinale) {
         lines.push(`🏁 ¡HAS CERRADO EL HYPER CIRCUIT! Los ${CAMPAIGN_LENGTH()} sectores de la campaña están completos.`);
         lines.push(`◈ Bonus de Génesis: +◈ ${CAMPAIGN_FINALE_BONUS} · ¿Te atreves con el Sector Ω y el rango S en todos?`);
+        lines.push("🎬 NUEVO PORTAL EN EL HUB: CRÉDITOS FINALES (el portal dorado al final del ala Génesis)");
       } else if (finale) {
         lines.push("🏁 Último circuito recorrido de nuevo: ¡a por el rango S!");
       }

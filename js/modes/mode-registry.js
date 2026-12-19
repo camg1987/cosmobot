@@ -13,6 +13,8 @@ function createLevelMode(engine, level) {
       return new TrainMode(engine, level);
     case "mirror":
       return new MirrorMode(engine, level);
+    case "credits":
+      return new CreditsMode(engine, level);
     case "hub":
       return new HubMode(engine, level);
     case "shibuya":

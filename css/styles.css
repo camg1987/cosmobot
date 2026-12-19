@@ -1674,6 +1674,12 @@ body.settings-open #touchPad {
   .set-choice { justify-content: flex-start; }
 }
 
+.set-code.master-code {
+  width: 160px;
+  resize: none;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+}
 /* ---- Extras: modos, récords y logros ---- */
 .extras-box { width: min(96%, 900px); }
 .extras-section {

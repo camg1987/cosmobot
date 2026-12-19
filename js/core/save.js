@@ -246,7 +246,7 @@ const SaveManager = {
       autoFire: false,            // disparo automático (toggle AUTO-FIRE de los controles táctiles)
       records: {},                // { "1": { time, rank, hw, clears, bits, noHit } }
       achievements: {},           // { id: fecha ISO de obtención }
-      stats: { kills: 0, clears: 0, deaths: 0, bits: 0, giga: 0, supers: 0, stomps: 0, playTime: 0 },
+      stats: { kills: 0, clears: 0, deaths: 0, bits: 0, giga: 0, supers: 0, stomps: 0, playTime: 0, credits: 0 },
       tutorialDone: false,
       daily: { last: "", streak: 0, best: {} },
       bossRushBest: 0,

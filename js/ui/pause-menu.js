@@ -27,7 +27,7 @@ function initPauseMenu(engine) {
     const title = $("pauseTitle");
     const sub = $("pauseSub");
     const lv = engine.level;
-    if (title) title.textContent = engine.inHub ? "Hub Orbital" : lv.name;
+    if (title) title.textContent = engine.inCredits ? "Créditos Finales" : engine.inHub ? "Hub Orbital" : lv.name;
     if (sub) {
       if (engine.inHub) {
         sub.textContent = `◈ ${engine.saveData.dataBits} Data-Bits · Hardware ${countHardware(engine.saveData)}/${totalHardware()}`;

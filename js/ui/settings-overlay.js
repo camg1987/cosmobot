@@ -153,12 +153,60 @@ function initSettingsOverlay(engine) {
     }
   }
 
+  /* Código maestro (js/core/master-key.js): abre todos los portales para probar y se vuelve a bloquear */
+  function renderMasterKey(add) {
+    if (typeof MasterKey === "undefined") return;
+    if (MasterKey.isActive()) {
+      add(button("🔓 Modo maestro ACTIVO", "Todos los portales están abiertos (sectores, Sector Ω y créditos). Al volver a bloquear, la partida vuelve exactamente a como estaba antes de activarlo: lo conseguido en modo maestro se descarta.", "🔒 Volver a bloquear", "danger", () => {
+        if (!window.confirm("¿Volver a bloquear? La partida vuelve a como estaba al activar el modo maestro.")) return;
+        MasterKey.deactivate(engine);
+        engine.sound.playShopBuy();
+        Toast.show("🔒 Portales bloqueados", "Tu partida vuelve a estar como antes del modo maestro", "info");
+        render();
+      }));
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "set-choice";
+    const input = document.createElement("input");
+    input.type = "password";
+    input.className = "set-code master-code";
+    input.placeholder = "Código maestro";
+    input.autocomplete = "off";
+    input.spellcheck = false;
+    const go = document.createElement("button");
+    go.type = "button";
+    go.textContent = "🔑 Aplicar";
+    const apply = () => {
+      if (!MasterKey.matches(input.value)) {
+        input.value = "";
+        engine.sound.playShopError();
+        Haptics.play("denied");
+        Toast.show("🔑 Código incorrecto", "", "error");
+        return;
+      }
+      MasterKey.activate(engine);
+      engine.sound.playHardware();
+      Toast.show("🔓 MODO MAESTRO ACTIVADO", "Todos los portales del Hub están abiertos", "reward");
+      render();
+    };
+    go.addEventListener("click", apply);
+    input.addEventListener("keydown", (ev) => {
+      ev.stopPropagation(); // que las teclas no muevan a CosmoBot
+      if (ev.key === "Enter") apply();
+    });
+    wrap.appendChild(input);
+    wrap.appendChild(go);
+    add(row("Código maestro", "Para probar: abre todos los portales sin tocar tu partida (se puede volver a bloquear)", wrap));
+  }
+
   function renderSaveTab(add) {
     const save = engine.saveData;
     const info = document.createElement("p");
     info.className = "set-note";
     info.textContent = `Partida v${SAVE_VERSION} · ◈ ${save.dataBits} · ${save.completedLevels.length} sectores · ${Achievements.count(save)}/${ACHIEVEMENTS.length} logros · ${Math.round(save.stats.playTime / 60)} min jugados`;
     add(info);
+    renderMasterKey(add);
 
     const area = document.createElement("textarea");
     area.className = "set-code";

@@ -101,21 +101,25 @@ class HubMode extends LevelModeBase {
   }
 
   sectorColor(i) {
+    if (i === CREDITS_INDEX) return "#FDE047";
     const lv = LEVELS[i];
     const trim = lv && lv.theme ? lv.theme.platformTrim : "#00F0FF";
     return /^#[0-9a-f]{6}$/i.test(trim || "") ? trim : "#00F0FF";
   }
 
   isCompleted(i) {
+    if (i === CREDITS_INDEX) return false;
     return Progression.isCompleted(this.engine.saveData, i);
   }
 
   isLocked(i) {
+    if (i === CREDITS_INDEX) return !Credits.isUnlocked(this.engine.saveData);
     return !Progression.isUnlocked(this.engine.saveData, i);
   }
 
   /* Texto del requisito de un portal bloqueado (sector anterior o piezas de hardware para el Ω) */
   requirementText(i) {
+    if (i === CREDITS_INDEX) return `COMPLETA ${Progression.tag(CAMPAIGN_LENGTH() - 1)}`;
     const lv = LEVELS[i];
     if (lv && lv.secret) return `HARDWARE ${countHardware(this.engine.saveData)}/${HardwareRewards.secretRequirement()}`;
     return `REQUIERE ${Progression.tag(i - 1)}`;
@@ -137,7 +141,9 @@ class HubMode extends LevelModeBase {
     const secret = LEVELS[pt.level] && LEVELS[pt.level].secret;
     e.sound.playLockedError();
     e.shakeImpulse(1, 0, 0.12);
-    this.lockMsg = secret
+    this.lockMsg = pt.credits
+      ? { text: "CRÉDITOS SELLADOS", sub: `LOCKED // ${this.requirementText(pt.level)} PARA VERLOS`, timer: 1.8 }
+      : secret
       ? { text: "ARCHIVO SELLADO: FALTA HARDWARE", sub: `LOCKED // ${this.requirementText(pt.level)} PIEZAS`, timer: 1.8 }
       : { text: "COMPLETA EL SECTOR ANTERIOR", sub: `LOCKED // ${this.requirementText(pt.level)}`, timer: 1.8 };
     pt.denyFx = 0.5;
@@ -371,7 +377,121 @@ class HubMode extends LevelModeBase {
     }
   }
 
+  /* Portal dorado de los créditos: arco más alto con estrellas, carrete de película y vórtice arcoíris */
+  drawCreditsPortal(ctx, pt, sx, vp) {
+    const locked = this.isLocked(pt.level);
+    const t = this.t;
+    const top = pt.y - pt.h;
+    const pillar = 18;
+    const lintel = 26;
+    const gold = locked ? "#78716C" : "#FDE047";
+    const base = locked ? "#111827" : "#3B0764";
+    const cx = sx + pt.w / 2;
+    const cy = top + pt.h / 2;
+    const iw = pt.w - pillar * 2;
+    ctx.save();
+    if (Renderer25D.enabled && Renderer25D.quality !== "low") {
+      const d = RENDER_25D.platformDepth * 1.6;
+      Renderer25D.drawBoxVolume(ctx, sx, top, pillar, pt.h, vp, d, base, gold);
+      Renderer25D.drawBoxVolume(ctx, sx + pt.w - pillar, top, pillar, pt.h, vp, d, base, gold);
+      Renderer25D.drawBoxVolume(ctx, sx - 10, top - lintel, pt.w + 20, lintel, vp, d, base, gold);
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(sx + pillar, top, iw, pt.h);
+    ctx.clip();
+    if (locked) {
+      ctx.fillStyle = "rgba(2, 6, 23, 0.94)";
+      ctx.fillRect(sx + pillar, top, iw, pt.h);
+      ctx.strokeStyle = `rgba(245, 158, 11, ${0.35 + (pt.denyFx > 0 ? pt.denyFx : 0)})`;
+      ctx.lineWidth = 2;
+      const off = (t * 26) % 18;
+      for (let k = -pt.h; k < iw + pt.h; k += 18) {
+        ctx.beginPath();
+        ctx.moveTo(sx + pillar + k + off, top);
+        ctx.lineTo(sx + pillar + k + off - pt.h, top + pt.h);
+        ctx.stroke();
+      }
+    } else {
+      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, pt.h * 0.6);
+      g.addColorStop(0, "#FFFFFF");
+      g.addColorStop(0.3, "rgba(253, 224, 71, 0.9)");
+      g.addColorStop(1, "rgba(59, 7, 100, 0.95)");
+      ctx.fillStyle = g;
+      ctx.fillRect(sx + pillar, top, iw, pt.h);
+      for (let k = 0; k < 5; k++) {
+        const r = ((t * 45 + k * 20) % 100) + 4;
+        ctx.strokeStyle = `hsla(${(t * 90 + k * 50) % 360}, 95%, 70%, ${0.6 + pt.glow * 0.4})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r * 0.5, r, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    // Arco frontal con remaches dorados
+    ctx.fillStyle = base;
+    ctx.fillRect(sx, top, pillar, pt.h);
+    ctx.fillRect(sx + pt.w - pillar, top, pillar, pt.h);
+    ctx.fillRect(sx - 10, top - lintel, pt.w + 20, lintel);
+    ctx.fillStyle = gold;
+    ctx.fillRect(sx + pillar - 3, top, 3, pt.h);
+    ctx.fillRect(sx + pt.w - pillar, top, 3, pt.h);
+    ctx.fillRect(sx - 10, top - 3, pt.w + 20, 3);
+    for (let k = 0; k < 6; k++) {
+      ctx.fillRect(sx + 6, top + 12 + k * 24, 6, 6);
+      ctx.fillRect(sx + pt.w - 12, top + 12 + k * 24, 6, 6);
+    }
+    ctx.textAlign = "center";
+    ctx.font = "900 13px 'Segoe UI', sans-serif";
+    ctx.fillStyle = locked ? "#94A3B8" : "#FFFFFF";
+    ctx.fillText("🎬 CRÉDITOS", cx, top - lintel + 18);
+    ctx.font = "900 11px 'Yu Gothic', 'Meiryo', sans-serif";
+    ctx.fillStyle = gold;
+    ctx.fillText("エンドロール", cx, top - lintel - 10);
+    // Estrellas girando alrededor del arco
+    if (!locked) {
+      for (let i = 0; i < 5; i++) {
+        const a = t * 1.4 + (i * Math.PI * 2) / 5;
+        const x = cx + Math.cos(a) * (pt.w * 0.75);
+        const y = cy - 20 + Math.sin(a) * (pt.h * 0.62);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(a * 2);
+        ctx.fillStyle = ["#FDE047", "#22D3EE", "#F472B6", "#A3E635", "#FB923C"][i];
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const rr = k % 2 ? 3 : 7;
+          const aa = (k * Math.PI) / 5;
+          ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      ctx.font = "900 9px 'Segoe UI', sans-serif";
+      ctx.fillStyle = "#FCA5A5";
+      ctx.fillText("LOCKED", cx, cy + 18);
+      ctx.fillStyle = "#FDE68A";
+      ctx.fillText(this.requirementText(pt.level), cx, cy + 30);
+      ctx.font = "900 26px 'Segoe UI', sans-serif";
+      ctx.fillText("🔒", cx, cy - 4);
+    }
+    if (pt.glow > 0.05) {
+      ctx.globalAlpha = pt.glow;
+      ctx.strokeStyle = locked ? "#F59E0B" : "#FDE047";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(sx - 13, top - lintel - 3, pt.w + 26, pt.h + lintel + 3);
+    }
+    ctx.restore();
+  }
+
   drawPortal(ctx, pt, sx, vp) {
+    if (pt.credits) {
+      this.drawCreditsPortal(ctx, pt, sx, vp);
+      return;
+    }
     const lv = LEVELS[pt.level];
     const locked = this.isLocked(pt.level);
     const cleared = !locked && this.isCompleted(pt.level);
@@ -593,12 +713,27 @@ class HubMode extends LevelModeBase {
     ctx.fillStyle = "#E2E8F0";
     const maxTag = Progression.tag(Progression.sync(e.saveData));
     ctx.fillText(`HUB ORBITAL · Completados ${done}/${campaign} · Abierto hasta ${maxTag} · Hardware ${countHardware(e.saveData)}/${total}`, CANVAS_WIDTH / 2, y + 21);
+    if (MasterKey.isActive()) {
+      // Aviso del código maestro (todo abierto; se vuelve a bloquear en Ajustes → Partida)
+      drawModePanel(ctx, CANVAS_WIDTH / 2 - 150, y + 40, 300, 24, "#FACC15");
+      ctx.font = "900 11px 'Segoe UI', sans-serif";
+      ctx.fillStyle = `rgba(253, 224, 71, ${0.75 + Math.sin(this.t * 4) * 0.25})`;
+      ctx.fillText("🔓 MODO MAESTRO · TODOS LOS PORTALES ABIERTOS", CANVAS_WIDTH / 2, y + 56);
+    }
 
     const touch = e.touchMode;
     const key = touch ? "BOTÓN ⏎" : "E";
     let prompt = null;
     let color = "#FACC15";
-    if (this.near) {
+    if (this.near && this.near.credits) {
+      if (this.isLocked(this.near.level)) {
+        prompt = `🔒 CRÉDITOS FINALES · LOCKED // ${this.requirementText(this.near.level)}`;
+        color = "#F59E0B";
+      } else {
+        prompt = `${key}  VER LOS CRÉDITOS FINALES 🎬`;
+        color = "#FDE047";
+      }
+    } else if (this.near) {
       const lv = LEVELS[this.near.level];
       const tag = Progression.tag(this.near.level);
       if (this.isLocked(this.near.level)) {
