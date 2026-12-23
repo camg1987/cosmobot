@@ -24,6 +24,66 @@ class HubMode extends LevelModeBase {
     this.lockCd = 0;
     // CosmoPad aparcada en la plataforma de aterrizaje
     this.pad = { cx: HUB_PAD.x + HUB_PAD.w / 2, cy: HUB_PAD.y - 44, scale: 1.55, rev: 0, near: false, onTop: false, humTimer: 0, cooldown: 0 };
+    // Nodos de salto entre alas
+    this.jumpPads = (level.jumpPads || []).map((p) => ({ ...p, glow: 0, flash: 0 }));
+    this.nearJump = null;
+    this.jumping = false;
+    // Huevo de pascua (js/ui/easter-egg.js): saltos seguidos sobre la plataforma bajo el logotipo
+    this.egg = { count: 0, glitch: 0 };
+    this.placeAtReturnPortal();
+  }
+
+  /* Al volver de un sector (o de los créditos), CosmoBot aparece delante de ese portal */
+  placeAtReturnPortal() {
+    const e = this.engine;
+    const idx = e.hubReturnLevel;
+    if (idx === undefined || idx === null) return;
+    const pt = this.portals.find((p) => p.level === idx);
+    if (!pt) return;
+    const p = e.player;
+    p.x = pt.x + pt.w / 2 - p.w / 2;
+    p.y = pt.y - p.h;
+    this.snapCamera();
+  }
+
+  snapCamera() {
+    const e = this.engine;
+    const p = e.player;
+    const maxCamX = Math.max(0, this.level.worldWidth - CANVAS_WIDTH);
+    e.cameraX = clamp(p.x + p.w / 2 - CANVAS_WIDTH / 2, 0, maxCamX);
+    const maxCamY = Math.max(0, (this.level.worldHeight || CANVAS_HEIGHT) - CANVAS_HEIGHT);
+    e.cameraY = clamp(p.y - CANVAS_HEIGHT * 0.54, 0, maxCamY);
+    e.cameraLookAhead = 0;
+  }
+
+  jumpNode(wing) {
+    return HUB_JUMP_NODES.find((n) => n.wing === wing);
+  }
+
+  /* Salto de ala: transición, y CosmoBot aparece sobre la plataforma de la misma dirección
+     en el ala de destino (así se pueden encadenar saltos) */
+  jumpTo(pad) {
+    const e = this.engine;
+    if (this.jumping || e.transition.active) return;
+    const dest = this.jumpPads.find((q) => q.wing === pad.to && q.dir === pad.dir) || this.jumpPads.find((q) => q.wing === pad.to);
+    if (!dest) return;
+    this.jumping = true;
+    const node = this.jumpNode(pad.to);
+    const col = node ? node.color : "#00F0FF";
+    pad.flash = 1;
+    e.sound.playTeleportIn();
+    Haptics.play("shield");
+    e.particles.emitRing(pad.x + pad.w / 2, pad.y - 20, 90, col, 0.4);
+    e.transition.start("iris", () => {
+      const p = e.player;
+      e.respawnPlayerAt(dest.x + dest.w / 2 - p.w / 2, dest.y - p.h);
+      p.grounded = true;
+      this.snapCamera();
+      dest.flash = 1;
+      e.particles.emitRing(dest.x + dest.w / 2, dest.y - 20, 90, col, 0.4);
+      if (node) e.addFloatText(dest.x + dest.w / 2, dest.y - 120, `ALA ${node.name.toUpperCase()} · ${node.range}`, col);
+      this.jumping = false;
+    });
   }
 
   /* CosmoPad aparcada: chispas y ronroneo del motor si CosmoBot pasa cerca; acelerón,
@@ -127,7 +187,8 @@ class HubMode extends LevelModeBase {
 
   /* Botón contextual táctil: sólo frente a un portal ABIERTO (o la terminal de la Armería) */
   contextAction() {
-    if (this.entering) return null;
+    if (this.entering || this.jumping) return null;
+    if (this.nearJump) return { label: "SALTAR", icon: this.nearJump.dir < 0 ? "◀" : "▶" };
     if (this.near && !this.isLocked(this.near.level)) return { label: "ENTRAR", icon: "⏎" };
     if (!this.near && this.nearTerminal) return { label: "ARMERÍA", icon: "⚙" };
     return null;
@@ -182,15 +243,67 @@ class HubMode extends LevelModeBase {
         });
       }
     }
+    this.nearJump = null;
+    const feet = p.y + p.h;
+    for (const jp of this.jumpPads) {
+      if (jp.flash > 0) jp.flash = Math.max(0, jp.flash - dt * 1.6);
+      const on = pcx > jp.x - 6 && pcx < jp.x + jp.w + 6 && feet > jp.y - 40 && feet <= jp.y + 8;
+      jp.glow += ((on ? 1 : 0) - jp.glow) * Math.min(1, dt * 8);
+      if (on) this.nearJump = jp;
+      if (Math.random() < 0.12 && Math.abs(jp.x - e.cameraX - CANVAS_WIDTH / 2) < CANVAS_WIDTH) {
+        const node = this.jumpNode(jp.to);
+        e.particles.emit(jp.x + 6 + Math.random() * (jp.w - 12), jp.y - 4, 1, {
+          color: node ? node.color : "#00F0FF",
+          speedMin: 30,
+          speedMax: 80,
+          angleMin: Math.PI * 1.45,
+          angleMax: Math.PI * 1.55,
+          gravity: -20,
+          lifeMin: 0.5,
+          lifeMax: 0.9
+        });
+      }
+    }
+    if (this.nearJump) this.near = null;
     const tm = this.terminal;
-    this.nearTerminal = pcx > tm.x - 12 && pcx < tm.x + tm.w + 12;
+    this.nearTerminal = !this.nearJump && pcx > tm.x - 12 && pcx < tm.x + tm.w + 12;
     this.updatePad(dt);
+    this.updateEasterEgg(dt);
+  }
+
+  /* Huevo de pascua: EASTER_EGG_JUMPS aterrizajes seguidos en la plataforma flotante que hay
+     justo debajo del logotipo holográfico (x 1740), sin pisar otra superficie entre medias.
+     Cada aterrizaje hace parpadear el logotipo y suena una nota más aguda (pista sutil). */
+  updateEasterEgg(dt) {
+    const e = this.engine;
+    const p = e.player;
+    const egg = this.egg;
+    egg.glitch = Math.max(0, egg.glitch - dt * 2.5);
+    if (typeof CosmoEasterEgg === "undefined" || this.entering || this.jumping || !p.grounded || !p.standingPlatform) return;
+    const pl = p.standingPlatform;
+    const isEggPlatform = pl.y === 410 && pl.x <= 1800 && pl.x + pl.w >= 1800;
+    if (!isEggPlatform) {
+      egg.count = 0;
+      return;
+    }
+    if (!p.justLanded) return;
+    egg.count += 1;
+    egg.glitch = 1;
+    if (egg.count >= 2) e.sound.playTone(440 * Math.pow(2, (egg.count * 2) / 12), 0.12, "triangle", 0.06);
+    if (egg.count >= EASTER_EGG_JUMPS) {
+      egg.count = 0;
+      e.particles.emitRing(1800, 205, 160, "#FACC15", 0.6);
+      e.screenShake = 0.3;
+      CosmoEasterEgg.discover(e);
+    }
   }
 
   onAbility() {
     const e = this.engine;
-    if (this.entering) return;
-    if (this.near) {
+    if (this.entering || this.jumping) return;
+    if (this.nearJump) {
+      this.jumpTo(this.nearJump);
+    } else if (this.near) {
       if (this.isLocked(this.near.level)) this.denyPortal(this.near);
       else this.enterPortal(this.near);
     } else if (this.nearTerminal) {
@@ -221,6 +334,12 @@ class HubMode extends LevelModeBase {
       if (this.isLocked(pt.level)) L.add(sx, pt.y - pt.h / 2, 120, "#F59E0B", 0.35 + (pt.denyFx > 0 ? pt.denyFx : 0), true);
       else L.add(sx, pt.y - pt.h / 2, 210 + pt.glow * 60, this.sectorColor(pt.level), 0.75 + pt.glow * 0.25, true);
     }
+    for (const jp of this.jumpPads) {
+      const sx = jp.x + jp.w / 2 - camX;
+      if (sx < -200 || sx > CANVAS_WIDTH + 200) continue;
+      const node = this.jumpNode(jp.to);
+      L.add(sx, jp.y - 30, 110 + jp.glow * 50, node ? node.color : "#00F0FF", 0.55 + jp.glow * 0.3 + jp.flash * 0.4, true);
+    }
     const tm = this.terminal;
     L.add(tm.x + tm.w / 2 - camX, tm.y - tm.h + 24, 150, "#FACC15", 0.7, true);
     // CosmoPad: propulsores naranja (más intensos al acelerar) y panel holográfico cian
@@ -245,7 +364,79 @@ class HubMode extends LevelModeBase {
       if (sx + pt.w < -160 || sx > CANVAS_WIDTH + 160) continue;
       this.drawPortal(ctx, pt, sx, vp);
     }
+    for (const jp of this.jumpPads) {
+      const sx = jp.x - camX;
+      if (sx + jp.w < -120 || sx > CANVAS_WIDTH + 120) continue;
+      this.drawJumpPad(ctx, jp, sx);
+    }
     this.drawTerminal(ctx, this.terminal.x - camX, vp);
+  }
+
+  /* Plataforma de salto: disco en el suelo, haz holográfico del color del ala de destino,
+     flecha de dirección y rótulo con el ala y sus sectores */
+  drawJumpPad(ctx, jp, sx) {
+    const t = this.t;
+    const node = this.jumpNode(jp.to);
+    const col = node ? node.color : "#00F0FF";
+    const cx = sx + jp.w / 2;
+    const y = jp.y;
+    const beamH = 84;
+    const lit = Math.min(1, jp.glow + jp.flash);
+    ctx.save();
+    // Haz vertical
+    const g = ctx.createLinearGradient(0, y, 0, y - beamH);
+    g.addColorStop(0, Renderer25D.withAlpha(col, 0.38 + lit * 0.3));
+    g.addColorStop(1, Renderer25D.withAlpha(col, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(sx + 6, y - beamH, jp.w - 12, beamH);
+    // Anillos que suben
+    ctx.strokeStyle = Renderer25D.withAlpha(col, 0.6 + lit * 0.3);
+    ctx.lineWidth = 1.5;
+    for (let k = 0; k < 3; k++) {
+      const f = ((t * (0.8 + lit * 1.2) + k / 3) % 1);
+      ctx.globalAlpha = 1 - f;
+      ctx.beginPath();
+      ctx.ellipse(cx, y - 4 - f * beamH, (jp.w / 2 - 6) * (1 - f * 0.3), 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    // Base: disco metálico con borde de neón
+    ctx.fillStyle = "#1E293B";
+    ctx.beginPath();
+    ctx.ellipse(cx, y - 2, jp.w / 2, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = Renderer25D.withAlpha(col, 0.5 + 0.3 * Math.sin(t * 5) + lit * 0.2);
+    ctx.beginPath();
+    ctx.ellipse(cx, y - 3, jp.w / 2 - 10, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Flecha de dirección flotante
+    const bob = Math.sin(t * 3 + jp.x) * 3;
+    const ay = y - beamH - 14 + bob;
+    const d = jp.dir;
+    ctx.fillStyle = col;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = Renderer25D.quality === "low" ? 0 : 10;
+    ctx.beginPath();
+    ctx.moveTo(cx + d * 14, ay);
+    ctx.lineTo(cx - d * 8, ay - 11);
+    ctx.lineTo(cx - d * 8, ay + 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // Rótulo: ala de destino y sus sectores
+    ctx.textAlign = "center";
+    ctx.font = "900 10px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "#F8FAFC";
+    const wrap = (jp.dir > 0 && jp.to < jp.wing) || (jp.dir < 0 && jp.to > jp.wing);
+    const label = node ? node.name.toUpperCase() : `ALA ${jp.to}`;
+    ctx.fillText(jp.dir < 0 ? `◀ ${label}${wrap ? " ↺" : ""}` : `${wrap ? "↺ " : ""}${label} ▶`, cx, ay - 20);
+    ctx.font = "800 9px 'Segoe UI', sans-serif";
+    ctx.fillStyle = col;
+    if (node) ctx.fillText(node.range, cx, ay - 32);
+    ctx.restore();
   }
 
   /* Logotipo holográfico CosmoBot en el centro del ala 1 (dos proyectores en el suelo) */
@@ -275,7 +466,9 @@ class HubMode extends LevelModeBase {
       ctx.fillRect(px - 8, 526, 16, 3);
     }
     // Parpadeo holográfico ocasional
-    const flicker = Math.sin(t * 23) > 0.96 ? 0.55 : 1;
+    const glitch = this.egg ? this.egg.glitch : 0;
+    const flicker = Math.sin(t * 23) > 0.96 || (glitch > 0 && Math.sin(t * 60) > 0) ? 0.55 : 1;
+    if (glitch > 0) ctx.translate((Math.random() - 0.5) * 10 * glitch, 0);
     ctx.globalAlpha = 0.92 * flicker;
     drawCosmoLogo(ctx, cx, cy, 60, t, { glow: Renderer25D.quality !== "low" });
     ctx.restore();
@@ -725,7 +918,12 @@ class HubMode extends LevelModeBase {
     const key = touch ? "BOTÓN ⏎" : "E";
     let prompt = null;
     let color = "#FACC15";
-    if (this.near && this.near.credits) {
+    if (this.nearJump) {
+      const node = this.jumpNode(this.nearJump.to);
+      const name = node ? `ALA ${node.name.toUpperCase()} · ${node.range}` : `ALA ${this.nearJump.to}`;
+      prompt = `${touch ? "BOTÓN " + (this.nearJump.dir < 0 ? "◀" : "▶") : "E"}  SALTAR A ${name}`;
+      color = node ? node.color : "#00F0FF";
+    } else if (this.near && this.near.credits) {
       if (this.isLocked(this.near.level)) {
         prompt = `🔒 CRÉDITOS FINALES · LOCKED // ${this.requirementText(this.near.level)}`;
         color = "#F59E0B";

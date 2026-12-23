@@ -236,6 +236,7 @@ const SaveManager = {
       armedConsumables: { shield: true, supercell: true },
       criticalCoreMode: false,
       gigaCoreOwned: false,       // Núcleo Giga-Transformación comprado
+      infiniteSuper: false,       // huevo de pascua del Hub: Súper Ataque que no se gasta (js/ui/easter-egg.js)
       hardware: {},               // { "6": ["chip", "stick"], ... } piezas ocultas por sector
       hardwareRewards: [],        // hitos de hardware ya cobrados (js/core/achievements.js)
       puzzleRewards: [],          // ids de los Holo-Puzles completos ya cobrados (js/core/puzzles.js)
@@ -294,6 +295,7 @@ const SaveManager = {
     }
     base.criticalCoreMode = Boolean(parsed.criticalCoreMode);
     base.gigaCoreOwned = Boolean(parsed.gigaCoreOwned);
+    base.infiniteSuper = Boolean(parsed.infiniteSuper);
     if (parsed.hardware && typeof parsed.hardware === "object") {
       for (const key of Object.keys(parsed.hardware)) {
         const list = parsed.hardware[key];

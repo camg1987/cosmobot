@@ -7,12 +7,25 @@
    · Ala 3 "Horizonte" (continúa la pasarela, x ≥ 6900): portales S21-S30.
    · Ala 4 "Eclipse" (x ≥ 10100): portales S31-S40.
    · Ala 5 "Génesis" (x ≥ 13200): portales S41-S50 y, al final de la pasarela, el Sector Ω y el
-     portal dorado de los créditos finales (js/levels/credits.js). */
+     portal dorado de los créditos finales (js/levels/credits.js).
+   · Nodos de salto (ジャンプ): al principio de cada ala hay dos plataformas de teletransporte,
+     ◀ ala anterior y ala siguiente ▶ (el ala 1 y el ala 5 se enlazan en anillo). Se llega
+     encima de la plataforma de la misma dirección en el ala de destino, así que pulsar E
+     varias veces encadena saltos de 10 en 10 sectores. Lógica y dibujo en HubMode. */
 
-const HUB_WING2 = { x: 3480, deckY: 300, elevatorX: 3460 };
-const HUB_WING3 = { x: 6900, portalX: 7020 };
-const HUB_WING4 = { x: 10100, portalX: 10220 };
-const HUB_WING5 = { x: 13200, portalX: 13320 };
+const HUB_WING2 = { x: 3480, deckX: 3600, deckY: 300, elevatorX: 3460, portalX: 3800 };
+const HUB_WING3 = { x: 6900, portalX: 7100 };
+const HUB_WING4 = { x: 10100, portalX: 10300 };
+const HUB_WING5 = { x: 13200, portalX: 13400 };
+/* Nodos de salto: x de la plataforma ◀ y de la ▶ en cada ala (y = suelo o pasarela) */
+const HUB_JUMP_W = 64;
+const HUB_JUMP_NODES = [
+  { wing: 1, y: 540, back: 14, fwd: 344, name: "Estación", range: "S01-S10", color: "#00F0FF" },
+  { wing: 2, y: 300, back: HUB_WING2.deckX + 8, fwd: HUB_WING2.deckX + 100, name: "Neo-Tokio", range: "S11-S20", color: "#FF2BD6" },
+  { wing: 3, y: 300, back: HUB_WING3.x + 8, fwd: HUB_WING3.x + 100, name: "Horizonte", range: "S21-S30", color: "#FACC15" },
+  { wing: 4, y: 300, back: HUB_WING4.x + 8, fwd: HUB_WING4.x + 100, name: "Eclipse", range: "S31-S40", color: "#A3E635" },
+  { wing: 5, y: 300, back: HUB_WING5.x + 8, fwd: HUB_WING5.x + 100, name: "Génesis", range: "S41-S50 · Ω", color: "#38BDF8" }
+];
 /* Plataforma de aterrizaje de la CosmoPad (entre el ala 1 y el ascensor) */
 const HUB_PAD = { x: 3196, y: 508, w: 228 };
 
@@ -42,7 +55,7 @@ const HUB_LEVEL = (function () {
   platforms.push({ x: W - 380, y: 380, w: 110, h: 20, kind: "solid" });
   const campaign = CAMPAIGN_LENGTH();
   for (let i = 0; i < Math.min(10, campaign - 10); i++) {
-    portals.push({ level: 10 + i, x: 3680 + i * 300, y: HUB_WING2.deckY, w: 124, h: 156, wing: 2 });
+    portals.push({ level: 10 + i, x: HUB_WING2.portalX + i * 300, y: HUB_WING2.deckY, w: 124, h: 156, wing: 2 });
   }
   // Ala 3: sigue la misma pasarela tras el ala Neo-Tokio
   for (let i = 0; i < Math.min(10, campaign - 20); i++) {
@@ -60,6 +73,13 @@ const HUB_LEVEL = (function () {
   if (secretIdx >= 0) portals.push({ level: secretIdx, x: W - 950, y: HUB_WING2.deckY, w: 124, h: 156, wing: 5, secret: true });
   // Portal dorado de los créditos finales (se abre al completar la campaña: js/levels/credits.js)
   portals.push({ level: CREDITS_INDEX, x: W - 470, y: HUB_WING2.deckY, w: 124, h: 156, wing: 5, credits: true });
+  // Plataformas de salto entre alas (anillo 1 ↔ 2 ↔ 3 ↔ 4 ↔ 5 ↔ 1)
+  const wings = HUB_JUMP_NODES.length;
+  const jumpPads = [];
+  for (const n of HUB_JUMP_NODES) {
+    jumpPads.push({ wing: n.wing, dir: -1, to: ((n.wing - 2 + wings) % wings) + 1, x: n.back, y: n.y, w: HUB_JUMP_W });
+    jumpPads.push({ wing: n.wing, dir: 1, to: (n.wing % wings) + 1, x: n.fwd, y: n.y, w: HUB_JUMP_W });
+  }
   return {
     id: "hub",
     name: "Hub Orbital · Estación de Enlace",
@@ -85,11 +105,13 @@ const HUB_LEVEL = (function () {
     },
     platforms,
     portals,
+    jumpPads,
     terminal: { x: 220, y: 540, w: 96, h: 92 },
     hazards: [],
     enemies: [],
     hints: [
       { x: 150, y: 330, title: "BIENVENIDO, COSMOBOT", text: "Portal abierto + E (táctil: botón ⏎) para entrar · completa cada sector para abrir el siguiente" },
+      { x: 330, y: 250, title: "NODO DE SALTO", text: "Ponte sobre ◀ o ▶ y pulsa E: saltas de ala en ala, de 10 en 10 sectores" },
       { x: 3310, y: 250, title: "ALA NEO-TOKIO (S11-S20) · COSMOPAD", text: "Salta sobre la CosmoPad y sube al ascensor de luz →" },
       { x: HUB_WING3.x + 20, y: 210, title: "ALA HORIZONTE (S21-S30)", text: "Saltachispas y Cometas Bombarderas te esperan" },
       { x: HUB_WING4.x + 20, y: 210, title: "ALA ECLIPSE (S31-S40)", text: "Sectores el triple de largos, en tres actos · Escarabajos Escudo y Orbes Nova" },

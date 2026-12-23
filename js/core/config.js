@@ -45,10 +45,43 @@ const PHYSICS = {
   superChargeTurretX: 45
 };
 
+/* =======================================================================
+   DIFICULTAD (ajuste 2026-12-22: el juego resultaba demasiado fácil)
+   Sólo toca combate y enemigos, NUNCA la física de salto/planeo: los sectores siguen
+   siendo igual de alcanzables (js/core/level-validator.js no cambia).
+   El Modo Asistido (Ajustes → Accesibilidad) usa DIFFICULTY_ASSIST: los valores originales.
+   ======================================================================= */
+const DIFFICULTY = {
+  invulnDuration: 1.15,   // s de invulnerabilidad tras un golpe (antes 1.5)
+  superChargeMul: 0.8,    // carga del Súper por baja: 4 crawlers en vez de 3
+  enemyFireRateMul: 0.85, // recarga de disparo enemigo un 15 % más corta
+  enemyShotSpeedMul: 1.12,// proyectiles enemigos un 12 % más rápidos
+  enemySpeedMul: 1.1,     // patrullas un 10 % más rápidas
+  enemyHpBonus: 1,        // +1 PV a enemigos medianos (3-7 PV); los de 1-2 PV no cambian
+  bossHpMul: 1.25         // jefes y minijefes (8+ PV): +25 % de vida
+};
+const DIFFICULTY_ASSIST = {
+  invulnDuration: PHYSICS.invulnDuration,
+  superChargeMul: 1,
+  enemyFireRateMul: 1,
+  enemyShotSpeedMul: 1,
+  enemySpeedMul: 1,
+  enemyHpBonus: 0,
+  bossHpMul: 1
+};
+
+/* PV de un enemigo con la dificultad aplicada (999 = invulnerable, no se toca) */
+function tunedEnemyHp(hp, diff) {
+  if (!Number.isFinite(hp) || hp >= 500) return hp;
+  if (hp >= 8) return Math.round(hp * diff.bossHpMul);
+  if (hp >= 3) return hp + diff.enemyHpBonus;
+  return hp;
+}
+
 
 /* Modo Giga-CosmoBot (Núcleo Giga-Transformación de la tienda): 1 uso por nivel */
 const GIGA_MODE = {
-  duration: 20,          // segundos de transformación
+  duration: 16,          // segundos de transformación (antes 20; ajuste de dificultad 2026-12-22)
   freeze: 0.4,           // hit-stop de la secuencia de transformación
   warnTime: 3,           // últimos segundos: la armadura parpadea y suena el aviso
   sizeScale: 1.45,       // escala del modelo y de la hitbox

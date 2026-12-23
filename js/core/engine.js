@@ -157,6 +157,30 @@ class GameEngine {
     this.applySettings();
   }
 
+  /* Tabla de dificultad vigente (js/core/config.js): el Modo Asistido usa los valores originales */
+  difficulty() {
+    const s = this.saveData && this.saveData.settings;
+    return s && s.assist ? DIFFICULTY_ASSIST : DIFFICULTY;
+  }
+
+  /* Velocidad de patrulla según la dificultad (no en la Fábrica de Ritmo: va al compás) */
+  tuneEnemyConfig(cfg) {
+    const mul = this.difficulty().enemySpeedMul;
+    if (mul === 1 || this.level.mode === "beat" || !Number.isFinite(cfg.speed)) return cfg;
+    return Object.assign({}, cfg, { speed: cfg.speed * mul });
+  }
+
+  /* PV según la dificultad; se aplica una sola vez, también a enemigos creados a mitad de nivel */
+  tuneEnemy(enemy) {
+    enemy._diffTuned = true;
+    if (!Number.isFinite(enemy.hp)) return;
+    const hp = tunedEnemyHp(enemy.hp, this.difficulty());
+    if (hp === enemy.hp) return;
+    const full = !Number.isFinite(enemy.maxHp) || enemy.hp >= enemy.maxHp;
+    enemy.hp = hp;
+    if (full || hp > enemy.maxHp) enemy.maxHp = hp;
+  }
+
   getPlayerBuildConfig() {
     const save = this.saveData;
     const upg = save.upgrades;
@@ -166,6 +190,7 @@ class GameEngine {
     const weaponId = save.equippedWeapon;
     return {
       maxLives: oneLife ? 1 : baseLives,
+      invulnDuration: this.difficulty().invulnDuration,
       hoverEnergyMax: PHYSICS.hoverEnergyMax * (1 + upg.hoverLevel * 0.25),
       hoverRechargePerSec: PHYSICS.hoverRechargePerSec * (1 + upg.hoverLevel * 0.2),
       equippedWeapon: weaponId,
@@ -209,13 +234,15 @@ class GameEngine {
     this.inHub = index < 0;
     this.inCredits = index === CREDITS_INDEX;
     if (this.inHub) skipIntro = true;
+    // Al volver al Hub, CosmoBot aparece delante del portal del último sector (o los créditos)
+    if (index !== -1) this.hubReturnLevel = index;
     this.currentLevelIndex = index;
     this.level = this.inCredits ? CREDITS_LEVEL : this.inHub ? HUB_LEVEL : LEVELS[index];
     this.platforms = createPlatformsForLevel(this.level);
     this.player = new CosmoBotPlayer(this.level.spawn, this.getPlayerBuildConfig());
     this.giga.reset(); // cada carga o reinicio de nivel devuelve el uso del Modo Giga
     this.enemies = this.level.enemies.map((cfg) => {
-      const enemy = createEnemyFromConfig(cfg);
+      const enemy = createEnemyFromConfig(this.inHub ? cfg : this.tuneEnemyConfig(cfg));
       if (cfg.dim) enemy.dim = cfg.dim;
       return enemy;
     });
@@ -223,6 +250,7 @@ class GameEngine {
       en.engine = this;
       en.platforms = this.platforms;
       if (en.attach) en.attach(this);
+      if (!this.inHub) this.tuneEnemy(en);
     }
     // Ningún enemigo nace dentro de un bloque sólido; las patrullas no salen de su superficie
     SpawnSafety.apply(this);
@@ -313,8 +341,15 @@ class GameEngine {
 
 
 
+  /* Huevo de pascua del Hub (js/ui/easter-egg.js): Súper Ataque que no se gasta.
+     Los retos "Sin Súper" lo siguen bloqueando. */
+  hasInfiniteSuper() {
+    return Boolean(this.saveData.infiniteSuper) && !(this.runMode && this.runMode.modifier === "nosuper");
+  }
+
   triggerSuperAttack() {
     if (this.player.superEnergy < this.player.superMax) return;
+    if (this.superCooldown > 0 && this.hasInfiniteSuper()) return;
     if (this.runMode && this.runMode.modifier === "nosuper") {
       this.addFloatText(this.player.x + this.player.w / 2, this.player.y - 20, "RETO: SIN SÚPER", "#FCA5A5");
       this.sound.playShopError();
@@ -322,7 +357,10 @@ class GameEngine {
     }
     this.saveData.stats.supers += 1;
     Haptics.play("super");
-    this.player.superEnergy = 0;
+    // Con el Súper infinito el núcleo sigue lleno; una breve espera evita encadenar rayos en el mismo instante
+    const infinite = this.hasInfiniteSuper();
+    this.player.superEnergy = infinite ? this.player.superMax : 0;
+    if (infinite) this.superCooldown = 0.6;
     this.player.invulnTimer = Math.max(this.player.invulnTimer, 0.55);
     this.player.vx *= 0.25;
     this.screenShake = 0.38;
@@ -575,7 +613,7 @@ class GameEngine {
       this.style.add(this, heavy ? 85 : 45 + (this.player.grounded ? 0 : 20));
 
       if (grantCharge) {
-        this.player.addSuperCharge(enemy.superValue || 34, this.sound);
+        this.player.addSuperCharge((enemy.superValue || 34) * this.difficulty().superChargeMul, this.sound);
       }
 
       this.spawnEnemyDataBits(enemy);
@@ -789,6 +827,8 @@ class GameEngine {
     this.elapsedTime += dt;
     this.saveData.stats.playTime += dt;
     if (this.runMode && this.runMode.update) this.runMode.update(this, dt);
+    if (this.superCooldown > 0) this.superCooldown -= dt;
+    if (this.hasInfiniteSuper()) this.player.superEnergy = this.player.superMax;
     updatePlatforms(this.platforms, dt, this.particles, this.sound);
 
     const mode = this.mode;
@@ -1031,8 +1071,17 @@ class GameEngine {
     }
 
     // Proyectiles enemigos
+    const shotMul = this.difficulty().enemyShotSpeedMul;
     for (let i = this.enemyProjectiles.length - 1; i >= 0; i--) {
       const shot = this.enemyProjectiles[i];
+      // Dificultad: los disparos rectos nuevos salen más rápidos (las bombas con caída no)
+      if (!shot._diffTuned) {
+        shot._diffTuned = true;
+        if (shotMul !== 1 && shot.constructor === Projectile) {
+          shot.vx *= shotMul;
+          shot.vy *= shotMul;
+        }
+      }
       shot.update(dt, this.platforms, this.cameraX, this.cameraY);
 
       if (shot.active && rectsOverlap(shot, this.player)) {
@@ -1059,6 +1108,7 @@ class GameEngine {
     // Enemigos y daño por láser plantar / contacto
     updatePylonShields(this.enemies);
     let activeEnemies = 0;
+    const fireMul = this.level.mode === "beat" ? 1 : this.difficulty().enemyFireRateMul;
     const hoverLaserBox = this.player.getHoverLaserBox(this.platforms);
     for (const enemy of this.enemies) {
       if (!enemy.alive) continue;
@@ -1070,7 +1120,15 @@ class GameEngine {
         enemy.engine = this;
         enemy.platforms = this.platforms;
       }
+      if (!enemy._diffTuned && !this.inHub) this.tuneEnemy(enemy);
+      // Dificultad: cuando un enemigo reinicia su recarga de ataque, la acorta
+      const cdShoot = enemy.shootCooldown;
+      const cdGen = enemy.cooldown;
       enemy.update(dt, this.player, this.enemyProjectiles);
+      if (fireMul !== 1) {
+        if (Number.isFinite(cdShoot) && enemy.shootCooldown - cdShoot > 0.2) enemy.shootCooldown *= fireMul;
+        if (Number.isFinite(cdGen) && enemy.cooldown - cdGen > 0.2) enemy.cooldown *= fireMul;
+      }
       if (!enemy.alive || enemy.phased) continue;
 
       if (hoverLaserBox && enemy.laserHitCooldown <= 0 && rectsOverlap(hoverLaserBox, enemy)) {

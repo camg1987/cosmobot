@@ -25,6 +25,7 @@ class CosmoBotPlayer {
 
     this.maxLives = config.maxLives || 3;
     this.lives = this.maxLives;
+    this.invulnDuration = config.invulnDuration || PHYSICS.invulnDuration; // depende de la dificultad
     this.hoverEnergyMax = config.hoverEnergyMax || PHYSICS.hoverEnergyMax;
     this.hoverRechargePerSec = config.hoverRechargePerSec || PHYSICS.hoverRechargePerSec;
     this.equippedWeapon = config.equippedWeapon || "blaster";
@@ -767,7 +768,7 @@ class CosmoBotPlayer {
   takeDamage(knockDir, particles, sound, upwardBoost = -290) {
     if (this.invulnTimer > 0 || this.shieldActive) return false;
     this.lives = Math.max(0, this.lives - 1);
-    this.invulnTimer = PHYSICS.invulnDuration;
+    this.invulnTimer = this.invulnDuration || PHYSICS.invulnDuration;
     this.hurtSparkTimer = 0.5;
     this.dizzyTimer = 1.15;
     this.dashTimer = 0;

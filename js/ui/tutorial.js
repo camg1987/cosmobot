@@ -112,7 +112,7 @@ class TutorialSystem {
     const w = 440;
     const h = 62;
     const x = CANVAS_WIDTH / 2 - w / 2;
-    const y = CANVAS_HEIGHT - 150;
+    const y = 72;   // arriba, justo bajo la barra del HUD (no tapa al robot ni los controles táctiles)
     ctx.save();
     drawRoundedRect(ctx, x, y, w, h, 12);
     ctx.fillStyle = "rgba(2, 6, 23, 0.84)";
